@@ -1,0 +1,30 @@
+# S01 Value Strategy - Baseline Configuration (v0.1)
+# Placeholder config for Stage 4 MVP initialization.
+# All parameters must be explicitly versioned; never hardcode in source code.
+
+config_version: "s01_v01_baseline"
+strategy:
+  name: "s01_value"
+  version: "v01_baseline"
+  description: "S01 Value baseline strategy placeholder"
+
+market:
+  region: "US"
+  timezone: "America/New_York"
+  settlement: "T+1"
+
+universe:
+  dedup_tiers:
+    - "issuer_id"
+    - "security_id"
+    - "listing_id"
+  missing_data_policy: "explicit_unratable"
+
+factors:
+  pit_strict: true
+
+backtest:
+  initial_cash: 1000000.0
+  commission_bps: 10.0
+  slippage_bps: 0.0
+  unadjusted_ledger: true

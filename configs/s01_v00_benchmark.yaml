@@ -1,0 +1,20 @@
+# S01 Value Strategy - Benchmark Configuration (v0.0)
+# Placeholder config for Stage 4 MVP initialization.
+# All parameters must be explicitly versioned; never hardcode in source code.
+
+config_version: "s01_v00_benchmark"
+strategy:
+  name: "s01_value"
+  version: "v00_benchmark"
+  description: "Equal-weight / market-cap benchmark reference placeholder"
+
+market:
+  region: "US"
+  timezone: "America/New_York"
+  settlement: "T+1"
+
+backtest:
+  initial_cash: 1000000.0
+  commission_bps: 10.0
+  slippage_bps: 0.0
+  unadjusted_ledger: true

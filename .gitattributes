@@ -1,0 +1,45 @@
+# Cross-platform line ending normalization: enforce LF everywhere for text files
+* text=auto eol=lf
+
+# Explicit text files
+*.py text eol=lf
+*.pyi text eol=lf
+*.toml text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.csv text eol=lf
+*.tsv text eol=lf
+*.sql text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.ini text eol=lf
+*.cfg text eol=lf
+*.example text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
+
+# Explicit binary files (prevent any line-ending mangling)
+*.parquet binary
+*.arrow binary
+*.duckdb binary
+*.duckdb.wal binary
+*.sqlite binary
+*.db binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tar binary
+*.whl binary
+*.pyc binary
+*.pyo binary
+*.so binary
+*.dylib binary
+*.dll binary

@@ -1,0 +1,39 @@
+# Secrets and environment variables
+.env
+.env.*
+!.env.example
+
+# Local data and databases
+*.duckdb
+*.duckdb.wal
+data/raw/*
+data/curated/*
+data/db/*
+!.gitkeep
+
+# Python and build artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+.coverage
+htmlcov/
+
+# OS, IDE, and AI tool private configs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.antigravity/
+.cursor/
+.claude/
+*.swp
+*.swo
+*~

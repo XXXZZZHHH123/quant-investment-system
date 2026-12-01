@@ -1,0 +1,20 @@
+# US Free-Tier Data Collector Configuration (v0.1)
+# Placeholder config for Stage 4 zero-subscription dual-track data pipeline.
+
+config_version: "collector_us_free_v0.1"
+collector:
+  region: "US"
+  timezone: "America/New_York"
+  storage:
+    raw_dir: "data/raw"
+    curated_dir: "data/curated"
+    db_path: "data/db/qis.duckdb"
+
+sources:
+  sec_edgar:
+    enabled: true
+    user_agent_env: "SEC_USER_AGENT"
+    rate_limit_rps: 8
+  market_prices:
+    enabled: true
+    price_basis: "unadjusted"

@@ -1,0 +1,15 @@
+# CHANGELOG.md
+
+All notable changes to this project will be documented in this file.
+
+## [v0.1.0-init] - 2026-12-01
+### Added
+- **T4-01 仓库骨架搭建**：
+  - 初始化 `pyproject.toml`（Python `>=3.12`，`src/` 布局，核心依赖 `duckdb`、`pyarrow`、`polars`、`pydantic>=2`、`pyyaml`、`httpx`、`tzdata`，开发依赖 `pytest`、`ruff`、`mypy`、`pre-commit`）。
+  - 创建 `src/qis/` 分层包骨架：`calendar`、`data`（含 `adapters`）、`universe`、`factors`、`strategies`（含 `s01_value`）、`backtest`。
+  - 创建占位配置文件 `configs/s01_v00_benchmark.yaml`、`configs/s01_v01_baseline.yaml`、`configs/collector_us_free.yaml`。
+  - 创建纯 Python 跨平台占位入口脚本 `scripts/init_db.py`、`scripts/collect_daily.py`、`scripts/run_experiment.py`。
+  - 创建 `tests/test_smoke.py`（包导入与 `ZoneInfo("America/New_York")` 跨平台时区冒烟测试）及黄金夹具占位目录 `tests/fixtures/golden_2024_10_11/.gitkeep`。
+  - 创建跨平台 Git 规范文件 `.gitattributes`（强制 LF）、`.gitignore` 与 `.env.example`。
+  - 创建治理与协作文档 `AGENTS.md`、`README.md`、`DECISIONS.md`、`CHANGELOG.md`。
+  - 配置跨平台 GitHub Actions CI（`.github/workflows/ci.yml`），覆盖 `ubuntu-latest`、`windows-latest`、`macos-latest`。
