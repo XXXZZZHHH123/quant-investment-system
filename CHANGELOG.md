@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+### Added
+- **T4-04 黄金回归测试夹具与验收契约（`test/xzh-golden-fixtures`）**：
+  - 在 `tests/fixtures/golden_2024_10_11/` 新增 `entities.json`、`fundamentals_pit.json`、`daily_bars_raw.json`、`corporate_actions.json`、`expected_outputs.json`（覆盖 2024-10-31 至 2024-11-29 `AAPL & MRO -> COP` 样例）。
+  - 完善 `configs/s01_v01_baseline.yaml` 与 `configs/s01_v00_benchmark.yaml` 冻结实验参数（`top_n: 30`、`cost_bps: 10`、`sensitivity_bps: [0, 10, 25, 50]` 等）。
+  - 新增 `tests/test_golden_fixtures.py`（夹具结构、PIT 截点与高精度 `Decimal` 独立复算验证）及 `tests/test_golden_ledger.py`（端到端 5 项验收契约骨架，暂标 `xfail`）。
+
 ### Changed
 - 精简 `.github/workflows/ci.yml`：移除 `macos-latest` 与 `windows-latest` 矩阵，CI 统一收敛为单环境 `ubuntu-latest`（协作者环境均为 macOS / Windows WSL Linux 类 Unix 环境），同时保留 `tzdata` 与 `.gitattributes` LF 规范。
 

@@ -1,12 +1,13 @@
 # S01 Value Strategy - Baseline Configuration (v0.1)
-# Placeholder config for Stage 4 MVP initialization.
+# Frozen experiment parameters for Stage 4 MVP and §6.12 golden regression.
 # All parameters must be explicitly versioned; never hardcode in source code.
 
 config_version: "s01_v01_baseline"
 strategy:
   name: "s01_value"
   version: "v01_baseline"
-  description: "S01 Value baseline strategy placeholder"
+  description: "S01 Value baseline strategy (E/P ranking, Top-N = 30)"
+  top_n: 30
 
 market:
   region: "US"
@@ -18,13 +19,22 @@ universe:
     - "issuer_id"
     - "security_id"
     - "listing_id"
+  min_market_cap_usd: 1000000000
+  min_adv20_usd: 5000000
   missing_data_policy: "explicit_unratable"
 
 factors:
   pit_strict: true
+  max_report_staleness_days: 185
 
 backtest:
-  initial_cash: 1000000.0
-  commission_bps: 10.0
+  initial_cash: 1.0
+  cost_bps: 10
+  sensitivity_bps:
+    - 0
+    - 10
+    - 25
+    - 50
   slippage_bps: 0.0
+  allow_fractional_shares: true
   unadjusted_ledger: true

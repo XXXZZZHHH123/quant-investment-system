@@ -1,0 +1,45 @@
+{
+  "fixture_id": "golden_2024_10_11",
+  "window": {
+    "signal_cutoff_at": "2024-10-31T16:00:00-04:00",
+    "execution_date": "2024-11-01",
+    "valuation_end_date": "2024-11-29",
+    "rebalance_next_date": "2024-12-02"
+  },
+  "ep_proxies": {
+    "AAPL": {
+      "net_income_usd": "101956000000",
+      "market_cap_usd": "3434766589670",
+      "ep_ratio_approx": 0.02968353
+    },
+    "MRO": {
+      "net_income_usd": "1496000000",
+      "market_cap_usd": "15494920817.10",
+      "ep_ratio_approx": 0.09654777
+    }
+  },
+  "portfolio_construction": {
+    "initial_nav": "1.0",
+    "target_weight_per_name": "1/30",
+    "sizing_price_date": "2024-10-31",
+    "execution_price_date": "2024-11-01",
+    "allow_fractional_shares": true
+  },
+  "nav_by_cost_bps": {
+    "0": "1.00237466",
+    "10": "1.00230860",
+    "25": "1.00220951",
+    "50": "1.00204436"
+  },
+  "ending_10bps_breakdown": {
+    "available_cash": "0.93391273",
+    "dividend_receivable": "0.00013237",
+    "dividend_receivable_usable_on_2024_12_02": false,
+    "positions_market_value": {
+      "AAPL": "0.03501837",
+      "COP": "0.03324513"
+    },
+    "nav": "1.00230860",
+    "reconciliation_diff": "0"
+  }
+}
