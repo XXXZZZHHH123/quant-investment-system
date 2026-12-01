@@ -1,0 +1,140 @@
+{
+  "fixture_id": "golden_2024_10_11",
+  "price_basis": "unadjusted",
+  "venue_convention": "CTA primary listing",
+  "bars": [
+    {
+      "trade_date": "2024-10-31",
+      "listing_id": "LIST_AAPL_XNAS",
+      "security_id": "SEC_AAPL_COM",
+      "ticker": "AAPL",
+      "open": null,
+      "close": "225.91",
+      "is_halted": false,
+      "is_early_close": false,
+      "market_close_et": "16:00:00"
+    },
+    {
+      "trade_date": "2024-10-31",
+      "listing_id": "LIST_MRO_XNYS",
+      "security_id": "SEC_MRO_COM",
+      "ticker": "MRO",
+      "open": null,
+      "close": "27.70",
+      "is_halted": false,
+      "is_early_close": false,
+      "market_close_et": "16:00:00"
+    },
+    {
+      "trade_date": "2024-10-31",
+      "listing_id": "LIST_COP_XNYS",
+      "security_id": "SEC_COP_COM",
+      "ticker": "COP",
+      "open": null,
+      "close": "109.54",
+      "is_halted": false,
+      "is_early_close": false,
+      "market_close_et": "16:00:00"
+    },
+    {
+      "trade_date": "2024-11-01",
+      "listing_id": "LIST_AAPL_XNAS",
+      "security_id": "SEC_AAPL_COM",
+      "ticker": "AAPL",
+      "open": "220.97",
+      "close": null,
+      "is_halted": false,
+      "is_early_close": false,
+      "market_close_et": "16:00:00"
+    },
+    {
+      "trade_date": "2024-11-01",
+      "listing_id": "LIST_MRO_XNYS",
+      "security_id": "SEC_MRO_COM",
+      "ticker": "MRO",
+      "open": "27.80",
+      "close": null,
+      "is_halted": false,
+      "is_early_close": false,
+      "market_close_et": "16:00:00"
+    },
+    {
+      "trade_date": "2024-11-01",
+      "listing_id": "LIST_COP_XNYS",
+      "security_id": "SEC_COP_COM",
+      "ticker": "COP",
+      "open": "109.50",
+      "close": null,
+      "is_halted": false,
+      "is_early_close": false,
+      "market_close_et": "16:00:00"
+    },
+    {
+      "trade_date": "2024-11-21",
+      "listing_id": "LIST_MRO_XNYS",
+      "security_id": "SEC_MRO_COM",
+      "ticker": "MRO",
+      "open": null,
+      "close": "28.55",
+      "is_halted": false,
+      "is_early_close": false,
+      "market_close_et": "16:00:00"
+    },
+    {
+      "trade_date": "2024-11-21",
+      "listing_id": "LIST_COP_XNYS",
+      "security_id": "SEC_COP_COM",
+      "ticker": "COP",
+      "open": null,
+      "close": "111.90",
+      "is_halted": false,
+      "is_early_close": false,
+      "market_close_et": "16:00:00"
+    },
+    {
+      "trade_date": "2024-11-22",
+      "listing_id": "LIST_MRO_XNYS",
+      "security_id": "SEC_MRO_COM",
+      "ticker": "MRO",
+      "open": null,
+      "close": null,
+      "volume": 0,
+      "is_halted": true,
+      "is_early_close": false,
+      "market_close_et": "16:00:00"
+    },
+    {
+      "trade_date": "2024-11-22",
+      "listing_id": "LIST_COP_XNYS",
+      "security_id": "SEC_COP_COM",
+      "ticker": "COP",
+      "open": "112.17",
+      "close": "111.75",
+      "is_halted": false,
+      "is_early_close": false,
+      "market_close_et": "16:00:00"
+    },
+    {
+      "trade_date": "2024-11-29",
+      "listing_id": "LIST_AAPL_XNAS",
+      "security_id": "SEC_AAPL_COM",
+      "ticker": "AAPL",
+      "open": null,
+      "close": "237.33",
+      "is_halted": false,
+      "is_early_close": true,
+      "market_close_et": "13:00:00"
+    },
+    {
+      "trade_date": "2024-11-29",
+      "listing_id": "LIST_COP_XNYS",
+      "security_id": "SEC_COP_COM",
+      "ticker": "COP",
+      "open": null,
+      "close": "108.34",
+      "is_halted": false,
+      "is_early_close": true,
+      "market_close_et": "13:00:00"
+    }
+  ]
+}

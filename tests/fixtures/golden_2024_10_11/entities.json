@@ -1,0 +1,84 @@
+{
+  "fixture_id": "golden_2024_10_11",
+  "description": "Three-tier US equity entity records for AAPL, MRO, and COP (2024-10-31 to 2024-11-29)",
+  "dim_issuer": [
+    {
+      "issuer_id": "ISSUER_AAPL",
+      "cik": "0000320193",
+      "legal_name": "Apple Inc.",
+      "country": "US"
+    },
+    {
+      "issuer_id": "ISSUER_MRO",
+      "cik": "0000101778",
+      "legal_name": "Marathon Oil Corporation",
+      "country": "US"
+    },
+    {
+      "issuer_id": "ISSUER_COP",
+      "cik": "0001163165",
+      "legal_name": "ConocoPhillips",
+      "country": "US"
+    }
+  ],
+  "dim_security": [
+    {
+      "security_id": "SEC_AAPL_COM",
+      "issuer_id": "ISSUER_AAPL",
+      "security_type": "common_stock",
+      "share_class": "common",
+      "currency": "USD"
+    },
+    {
+      "security_id": "SEC_MRO_COM",
+      "issuer_id": "ISSUER_MRO",
+      "security_type": "common_stock",
+      "share_class": "common",
+      "currency": "USD"
+    },
+    {
+      "security_id": "SEC_COP_COM",
+      "issuer_id": "ISSUER_COP",
+      "security_type": "common_stock",
+      "share_class": "common",
+      "currency": "USD"
+    }
+  ],
+  "dim_listing": [
+    {
+      "listing_id": "LIST_AAPL_XNAS",
+      "security_id": "SEC_AAPL_COM",
+      "issuer_id": "ISSUER_AAPL",
+      "ticker": "AAPL",
+      "exchange": "XNAS",
+      "is_primary_listing": true,
+      "effective_from": "1980-12-12",
+      "effective_to": null,
+      "status": "active"
+    },
+    {
+      "listing_id": "LIST_MRO_XNYS",
+      "security_id": "SEC_MRO_COM",
+      "issuer_id": "ISSUER_MRO",
+      "ticker": "MRO",
+      "exchange": "XNYS",
+      "is_primary_listing": true,
+      "effective_from": "1991-05-06",
+      "effective_to": "2024-12-03",
+      "halt_before_open_date": "2024-11-22",
+      "delist_date": "2024-12-03",
+      "status": "halted_then_delisted"
+    },
+    {
+      "listing_id": "LIST_COP_XNYS",
+      "security_id": "SEC_COP_COM",
+      "issuer_id": "ISSUER_COP",
+      "ticker": "COP",
+      "exchange": "XNYS",
+      "is_primary_listing": true,
+      "effective_from": "2002-09-03",
+      "effective_to": null,
+      "status": "active"
+    }
+  ]
+}

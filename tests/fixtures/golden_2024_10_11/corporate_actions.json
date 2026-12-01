@@ -1,0 +1,54 @@
+{
+  "fixture_id": "golden_2024_10_11",
+  "cash_dividends": [
+    {
+      "action_id": "DIV_AAPL_20241108",
+      "security_id": "SEC_AAPL_COM",
+      "ticker": "AAPL",
+      "amount_per_share": "0.25",
+      "currency": "USD",
+      "declared_at": "2024-10-31T16:30:25-04:00",
+      "ex_date": "2024-11-08",
+      "record_date": "2024-11-11",
+      "record_date_note": "Veterans Day (US equity trading day, non-settlement day)",
+      "pay_date": "2024-11-14"
+    },
+    {
+      "action_id": "DIV_MRO_20241115",
+      "security_id": "SEC_MRO_COM",
+      "ticker": "MRO",
+      "amount_per_share": "0.11",
+      "currency": "USD",
+      "declared_at": "2024-10-30T16:55:00-04:00",
+      "ex_date": "2024-11-15",
+      "record_date": "2024-11-15",
+      "pay_date": "2024-12-10"
+    },
+    {
+      "action_id": "DIV_COP_20241108",
+      "security_id": "SEC_COP_COM",
+      "ticker": "COP",
+      "amount_per_share": "0.78",
+      "currency": "USD",
+      "declared_at": null,
+      "ex_date": "2024-11-08",
+      "record_date": "2024-11-11",
+      "pay_date": "2024-12-02",
+      "note": "Used for merger anti-double-counting check (COP ex-date preceded 2024-11-22 merger)"
+    }
+  ],
+  "mergers": [
+    {
+      "action_id": "MERGER_MRO_TO_COP_20241122",
+      "action_type": "mandatory_stock_for_stock",
+      "target_security_id": "SEC_MRO_COM",
+      "target_ticker": "MRO",
+      "acquirer_security_id": "SEC_COP_COM",
+      "acquirer_ticker": "COP",
+      "effective_before_open_date": "2024-11-22",
+      "exchange_ratio": "0.255",
+      "cash_consideration_per_share": "0",
+      "zero_commission": true
+    }
+  ]
+}
