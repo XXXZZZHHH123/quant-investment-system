@@ -24,3 +24,4 @@
   2. 通过 `.gitattributes` 强制统一文本文件为 `LF` 换行符，显式保护二进制文件。
   3. 所有脚本使用纯 Python 编写，强制 `pathlib.Path` 与 `encoding="utf-8"`。
   4. 仓库治理规则沉淀至工具无关的 `AGENTS.md`，并在 `.gitignore` 中屏蔽各 IDE/AI 工具的本地私有配置目录。
+  5. 鉴于两位协作者分别使用 macOS 与 Windows WSL Linux（同属类 Unix 环境），GitHub Actions CI 统一收敛为单环境 `ubuntu-latest`，同时保留 `tzdata` 依赖与 `.gitattributes` LF 规范以维持代码层面的跨平台洁净度。

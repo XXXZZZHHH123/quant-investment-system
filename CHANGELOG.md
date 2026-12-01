@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Changed
+- 精简 `.github/workflows/ci.yml`：移除 `macos-latest` 与 `windows-latest` 矩阵，CI 统一收敛为单环境 `ubuntu-latest`（协作者环境均为 macOS / Windows WSL Linux 类 Unix 环境），同时保留 `tzdata` 与 `.gitattributes` LF 规范。
+
 ## [v0.1.0-init] - 2026-12-01
 ### Added
 - **T4-01 仓库骨架搭建**：
