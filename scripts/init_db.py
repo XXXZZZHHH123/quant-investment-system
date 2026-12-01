@@ -1,9 +1,13 @@
-"""Cross-platform placeholder entrypoint to initialize the QIS DuckDB database."""
+"""Cross-platform entrypoint to initialize the QIS DuckDB database schema."""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
+
+import duckdb
+
+from qis.data.schema import apply_schema
 
 
 def parse_args() -> argparse.Namespace:
@@ -19,7 +23,11 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    print(f"[init_db] Placeholder entrypoint. Target DB path: {args.db_path}")
+    db_path: Path = args.db_path
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with duckdb.connect(str(db_path)) as conn:
+        apply_schema(conn)
+    print(f"[init_db] Schema initialized at: {db_path}")
     return 0
 
 

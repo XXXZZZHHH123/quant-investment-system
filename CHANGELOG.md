@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Added
+- **T4-04b L02 DuckDB DDL 与核心工程契约冻结（`feat/xzh-contracts-ddl`）**：
+  - 新增 `src/qis/data/schema.sql`（L02 7 张核心表幂等 DDL：`dim_issuer`、`dim_security`、`dim_listing`、`calendar_market_settlement`、`fact_daily_bar_raw`、`fact_fundamental_pit`、`fact_corporate_action`，统一使用 `TIMESTAMPTZ` 与高精 `DECIMAL`）及 `src/qis/data/schema.py`（`apply_schema()`），并更新 `scripts/init_db.py` 调用 `apply_schema()`。
+  - 新增冻结 Pydantic v2 数据模型与 `Protocol` 契约：`src/qis/data/contracts.py`（含 `MarketCalendarProtocol` 与 `DataSnapshot`）、`src/qis/universe/contracts.py`（`UniverseAuditRecord` / `UniverseBuilder`）、`src/qis/factors/contracts.py`（`FactorScoreRecord` / `FactorEngine`）、`src/qis/strategies/s01_value/contracts.py`（`TargetPosition` / `TargetGenerator`）、`src/qis/backtest/contracts.py`（`BacktestConfig` / `DailyLedgerSnapshot` / `LedgerBacktestEngine` 等）。
+  - 新增 `tests/test_schema_and_contracts.py` 验证 DuckDB 建表幂等性、7 表主键/列完整性、黄金夹具与契约模型对齐以及 YAML 配置反序列化；同步将 `tests/test_golden_ledger.py` 绑定至真实契约类型签名（保持 `xfail`）。
 - **T4-04 黄金回归测试夹具与验收契约（`test/xzh-golden-fixtures`）**：
   - 在 `tests/fixtures/golden_2024_10_11/` 新增 `entities.json`、`fundamentals_pit.json`、`daily_bars_raw.json`、`corporate_actions.json`、`expected_outputs.json`（覆盖 2024-10-31 至 2024-11-29 `AAPL & MRO -> COP` 样例）。
   - 完善 `configs/s01_v01_baseline.yaml` 与 `configs/s01_v00_benchmark.yaml` 冻结实验参数（`top_n: 30`、`cost_bps: 10`、`sensitivity_bps: [0, 10, 25, 50]` 等）。
