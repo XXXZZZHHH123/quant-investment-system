@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Added
+- **T4-02 L01 美股交易日历与 T+1 交收日历模块**：
+  - 新增 `src/qis/calendar/us_calendar.py`（纯 Python 实现，零新增重依赖）：提供冻结 Pydantic v2 模型 `CalendarDayRecord`、`USMarketCalendar`（完整满足 `MarketCalendarProtocol`，覆盖 NYSE/Nasdaq 法定休市日、历史临时休市、哥伦布日/退伍军人节银行非交收日、13:00 ET 提前收市、`ex_dividend_date`、`month_end_trading_day` 等）及 DuckDB `calendar_market_settlement` 幂等写入函数 `populate_calendar_table`。
+  - 更新 `src/qis/calendar/__init__.py` 导出 L01 公共接口，并将 `tests/test_golden_ledger.py` 中的 `_require_l01_calendar()` 接入 `USMarketCalendar`。
+  - 新增 `tests/test_calendar.py` 全面验证 §6.12 黄金日历断言、DST 切换、跨年/历史休市边界与 DuckDB 幂等落库。
 - **T4-05 免费前瞻自动采集器 MVP（`feat/xzh-daily-collector`）**：
   - 新增 `src/qis/data/collector/`（`config.py`、`manifest.py`、`parsers.py`、`runner.py`）：支持 Nasdaq Trader（`nasdaqlisted.txt`、`otherlisted.txt`）、SEC EDGAR（`master.idx` 与 `company_tickers_exchange.json`，强制校验合规 `SEC_USER_AGENT` 并按源限速）、FINRA CNMS（`CNMSshvol`）与 CTA EODSUM 四类免费数据源。
   - 原样原子落盘至 `data/raw/source=<name>/date=<YYYY-MM-DD>/`，并不可变追加写入 `data/curated/ingest_manifest.parquet`（完整包含 11 项审计字段，支持 20:00 ET 截点判定与幂等重跑）。
