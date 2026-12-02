@@ -52,6 +52,10 @@ Windows PowerShell 下将 `cp` 替换为 `Copy-Item .env.example .env` 即可，
 │   ├── raw/                   # 原始抓取快照
 │   ├── curated/               # 清洗后 Parquet 数据
 │   └── db/                    # 本地 DuckDB 数据库
+├── docs/                      # 项目总纲、进度与协作规范（All-in-GitHub）
+│   ├── MASTER_PLAN.md         # 项目总纲与实施规划（只读设计主本，按需检索）
+│   ├── PROGRESS.md            # Stage 4 任务清单与迭代流水
+│   └── COLLAB_GUIDE.md        # 双人协作规范（分支 / PR / 环境）
 ├── scripts/                   # 纯 Python 跨平台入口脚本
 ├── src/qis/                   # 核心源码（src layout）
 │   ├── calendar/              # L01 美股交易与 T+1 交收日历
@@ -69,7 +73,12 @@ Windows PowerShell 下将 `cp` 替换为 `Copy-Item .env.example .env` 即可，
 
 ---
 
-## 协作与文档同步分工
+## 协作与文档规范（All-in-GitHub）
 
-- **GitHub 仓库（本仓）**：托管代码、配置、测试夹具、`AGENTS.md`、`DECISIONS.md` 与 `CHANGELOG.md`。
-- **Google Drive**：托管研究笔记、阶段设计文档与《QIS项目进度日志》。每次提交重要 PR 或里程碑时，需同步更新仓库内 `CHANGELOG.md` 与 Google Drive《QIS项目进度日志》。
+本项目采用 **All-in-GitHub 单平台闭环**，项目总纲、日常进度、协作规范与工程文档全部统一维护在本仓库 `docs/` 与根目录中：
+
+- **项目总纲与设计主本**：[`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md)（只读设计主本，按需检索章节，未经开发者指示日常编码 PR 不得修改）
+- **日常任务进度**：[`docs/PROGRESS.md`](docs/PROGRESS.md)（每次完成任务或提 PR 时勾选并追加一行迭代流水）
+- **双人协作规范**：[`docs/COLLAB_GUIDE.md`](docs/COLLAB_GUIDE.md)（环境、分支命名、PR 与 `.gitignore` 红线）
+- **工程变更与决策**：[`CHANGELOG.md`](CHANGELOG.md) 与 [`DECISIONS.md`](DECISIONS.md)
+- **AI 与人类执行守则**：[`AGENTS.md`](AGENTS.md)

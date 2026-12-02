@@ -1,0 +1,27 @@
+# QIS 项目进度清单（PROGRESS）
+
+> 本文档为 QIS 仓库唯一日常进度数据源（All-in-GitHub）。每次完成任务或提交 PR 前，请勾选已完成项 `[x]` 并在「迭代流水」顶部追加一行。
+
+## 当前状态
+`最后更新：2026-12-02` | `当前阶段：Stage 4 MVP（共享数据与回测最小实现）` | `月度数据预算：$0/月` | `实盘准入策略：0/8`
+
+## Stage 4 任务清单
+- [x] `T4-01` (@xzh) GitHub 私有仓库骨架、跨平台规范与 `ubuntu-latest` 单环境 CI
+- [x] `T4-04` (@xzh) §6.12 黄金回归夹具（AAPL & MRO→COP）与验收测试骨架
+- [x] `T4-04b` (@xzh) L02 7 张核心表 DuckDB DDL（`schema.sql`）、Pydantic 模型与 L03/L06 Protocol 接口契约
+- [ ] `T4-05` (@xzh · 进行中，分支 `feat/xzh-daily-collector`) 免费前瞻自动采集器 MVP 与 `ingest_manifest.parquet`
+- [ ] `T4-02` (@lqy · 顺位 1) L01 美股交易日历与 T+1 交收日历模块（`src/qis/calendar/`）
+- [ ] `T4-03` (@lqy · 顺位 2，依赖 T4-04b) L02 DuckDB + Parquet 物理存储与严格 PIT 查询层
+- [ ] `T4-06` (@lqy · 顺位 3，依赖 T4-02/03/04/04b) L03 S01 E/P 因子 + L06 V00/V01 账本回测引擎（打绿黄金回归测试）
+- [ ] `T4-07` (@xzh & @lqy · 联合收口) 50–100 只受限样本端到端压测与阶段 4 结项评审（决定是否解锁阶段 5 Sharadar 采购）
+
+## 待确认 / 外部事项
+- `lqy` 加入仓库并跑通 WSL 原生目录 `uv sync && uv run pytest`；
+- 两人各自本地 `.env` 配置合规 `SEC_USER_AGENT`；
+- 确认阶段 4 采集器长期归档存储（先用 GitHub Actions Artifacts 90 天验收，后续按需接对象存储）。
+
+## 迭代流水
+- `2026-12-02` | `@xzh` | 切至 All-in-GitHub 文档与进度管理，建立 `docs/PROGRESS.md` 与 `docs/COLLAB_GUIDE.md`
+- `2026-12-02` | `@xzh` | 合入 `T4-04b`（L02 7 张表 DDL + L03/L06 Protocol 契约冻结），启动 `T4-05` 免费前瞻采集器
+- `2026-12-01` | `@xzh` | 合入 `T4-04`（§6.12 黄金夹具、YAML 配置与回归断言骨架）
+- `2026-12-01` | `@xzh` | 完成 `T4-01` 初始化建仓并将 CI 收敛为 `ubuntu-latest`

@@ -1,6 +1,14 @@
 # AGENTS.md — QIS 仓库强制执行守则
 
-本文件适用于**所有 AI 编程代理与人类协作者**（包括但不限于 Antigravity、Cursor、Claude Code、Codex、VS Code Copilot、PyCharm 等）。在本仓库中进行的任何设计、编码、重构、测试与提交，必须严格遵守以下八条铁律。
+本文件适用于**所有 AI 编程代理与人类协作者**（包括但不限于 Antigravity、Cursor、Claude Code、Codex、VS Code Copilot、PyCharm 等）。在本仓库中进行的任何设计、编码、重构、测试与提交，必须严格遵守以下规则与铁律。
+
+---
+
+## 会话启动与文档读取规则
+
+- **默认必读（每次开启新任务先读）**：`AGENTS.md` 与 `docs/PROGRESS.md`（确认当前阶段、已冻结契约与待办任务）。
+- **按需定位读取（禁止无脑全文通读）**：`docs/MASTER_PLAN.md` 为完整设计主本（体积较大），涉及具体业务口径、策略规则或工程规格时，通过关键词或章节号精准检索对应小节（例如：投资纲领见「一」、S01 规则见 `§4.1`、黄金样例见 `§6.12`、数据源路线见 `§6.13`、Stage 4 工程规格见 `§6.14`）。
+- **只读约束**：`docs/MASTER_PLAN.md` 为战略设计主本，未经开发者明确指示，AI 在日常编码 PR 中**不得擅自修改**该文件；日常进度只更新 `docs/PROGRESS.md` 和 `CHANGELOG.md`。
 
 ---
 
@@ -46,4 +54,4 @@
   1. `uv run ruff check .`
   2. `uv run mypy src`
   3. `uv run pytest`
-- 任何功能、架构或配置变更，必须同步更新仓库内的 `CHANGELOG.md`（以及重大决策同步更新 `DECISIONS.md`），并在协作中同步更新 Google Drive《QIS项目进度日志》。
+- 每次完成任务或提交 PR 前，必须顺手更新 `docs/PROGRESS.md`（勾选已完成项 `[x]` 并在「迭代流水」顶部追加一行）与 `CHANGELOG.md`（重大决策同步更新 `DECISIONS.md`），所有进度与代码均在本地 `docs/` 及仓库根目录中原子合入 `main`。
