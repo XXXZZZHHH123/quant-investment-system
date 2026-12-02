@@ -15,6 +15,7 @@ from qis.backtest.contracts import (
     UniverseConfig,
 )
 from qis.backtest.engine import UnadjustedLedgerEngine
+from qis.backtest.runner import ExperimentReport, run_s01_experiment
 
 __all__ = [
     "BacktestConfig",
@@ -22,6 +23,7 @@ __all__ = [
     "BacktestResult",
     "DailyLedgerSnapshot",
     "DividendReceivable",
+    "ExperimentReport",
     "FactorsConfig",
     "FillRecord",
     "FillSide",
@@ -30,4 +32,5 @@ __all__ = [
     "StrategyConfig",
     "UnadjustedLedgerEngine",
     "UniverseConfig",
+    "run_s01_experiment",
 ]

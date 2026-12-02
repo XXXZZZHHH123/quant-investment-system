@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
@@ -122,11 +122,69 @@ class UnadjustedLedgerEngine:
                 f"No trading days found in [{start_date.isoformat()}, {end_date.isoformat()}]"
             )
 
+        rebalance_dates = (trading_days[0],) if targets else ()
+        static_target_secs = [t.security_id for t in targets]
+
+        def _static_target_fn(_trade_date: date, _sizing_nav: Decimal) -> Sequence[TargetPosition]:
+            return targets
+
+        return self._run_ledger_loop(
+            snapshot=snapshot,
+            calendar=calendar,
+            trading_days=trading_days,
+            target_fn=_static_target_fn,
+            rebalance_execution_dates=rebalance_dates,
+            config=config,
+            cost_bps=cost_bps,
+            extra_relevant_secs=static_target_secs,
+        )
+
+    def run_multi_period(
+        self,
+        snapshot: DataSnapshot,
+        calendar: MarketCalendarProtocol,
+        target_fn: Callable[[date, Decimal], Sequence[TargetPosition]],
+        rebalance_execution_dates: Sequence[date],
+        config: BacktestConfig,
+        start_date: date,
+        end_date: date,
+        cost_bps: Decimal | None = None,
+    ) -> BacktestResult:
+        """Execute a multi-period unadjusted-price backtest over `[start_date, end_date]`."""
+        trading_days = _trading_days_in_window(calendar, start_date, end_date)
+        if not trading_days:
+            raise ValueError(
+                f"No trading days found in [{start_date.isoformat()}, {end_date.isoformat()}]"
+            )
+
+        return self._run_ledger_loop(
+            snapshot=snapshot,
+            calendar=calendar,
+            trading_days=trading_days,
+            target_fn=target_fn,
+            rebalance_execution_dates=rebalance_execution_dates,
+            config=config,
+            cost_bps=cost_bps,
+            extra_relevant_secs=(),
+        )
+
+    def _run_ledger_loop(
+        self,
+        snapshot: DataSnapshot,
+        calendar: MarketCalendarProtocol,
+        trading_days: tuple[date, ...],
+        target_fn: Callable[[date, Decimal], Sequence[TargetPosition]],
+        rebalance_execution_dates: Sequence[date],
+        config: BacktestConfig,
+        cost_bps: Decimal | None,
+        extra_relevant_secs: Sequence[str],
+    ) -> BacktestResult:
+        """Shared daily ledger simulation loop for single-period and multi-period runs."""
         effective_cost_bps = cost_bps if cost_bps is not None else config.backtest.cost_bps
         slippage_bps = config.backtest.slippage_bps
         initial_cash = config.backtest.initial_cash
         state = _LedgerState(cash_available=initial_cash)
-        target_secs = [t.security_id for t in targets]
+        rebalance_dates_set = set(rebalance_execution_dates)
 
         daily_snapshots: list[DailyLedgerSnapshot] = []
         max_reconciliation_diff = ZERO
@@ -135,7 +193,7 @@ class UnadjustedLedgerEngine:
             open_et = _market_open_et(calendar, trade_date)
             close_et = calendar.market_close_et(trade_date)
 
-            relevant_secs = sorted(set(state.holdings.keys()) | set(target_secs))
+            relevant_secs = sorted(set(state.holdings.keys()) | set(extra_relevant_secs))
             actions = self._fetch_actions(snapshot, relevant_secs, trade_date, open_et)
 
             # 1. Pre-open mandatory corporate actions (mergers & stock splits).
@@ -147,18 +205,21 @@ class UnadjustedLedgerEngine:
             # 3. Ex-dividend accrual (evaluated BEFORE day's open trades).
             self._accrue_ex_dividends(state, actions, trade_date)
 
-            # 4. At Open on rebalance execution day (first trading day).
-            if idx == 0 and targets:
-                self._execute_rebalance_open(
-                    snapshot=snapshot,
-                    state=state,
-                    targets=targets,
-                    trade_date=trade_date,
-                    open_et=open_et,
-                    close_et=close_et,
-                    cost_bps=effective_cost_bps,
-                    slippage_bps=slippage_bps,
-                )
+            # 4. At Open on rebalance execution days.
+            if trade_date in rebalance_dates_set:
+                sizing_nav = initial_cash if not daily_snapshots else daily_snapshots[-1].nav
+                targets = target_fn(trade_date, sizing_nav)
+                if targets or state.holdings:
+                    self._execute_rebalance_open(
+                        snapshot=snapshot,
+                        state=state,
+                        targets=targets,
+                        trade_date=trade_date,
+                        open_et=open_et,
+                        close_et=close_et,
+                        cost_bps=effective_cost_bps,
+                        slippage_bps=slippage_bps,
+                    )
 
             # 5. End-of-day mark & strict accounting reconciliation.
             is_final_day = idx == len(trading_days) - 1
