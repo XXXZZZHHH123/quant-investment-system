@@ -3,6 +3,9 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+### Fixed
+- **修复 CTA EODSUM 真实文件首行时间戳横幅解析失败**：`src/qis/data/collector/parsers.py` 的 `_parse_cta_csv` 现支持跳过 NYSE CTA EODSUM 文件首行单列时间戳横幅（并将其记入 `notes` 审计字段），同步在 `tests/test_daily_collector.py` 增加回归测试。
+
 ### Added
 - **T4-07 端到端实验编排器、跨平台 CLI 与 80 股受限样本压测**：
   - 在 `src/qis/backtest/engine.py` 新增 `UnadjustedLedgerEngine.run_multi_period(...)`，与 `run(...)` 共享同一套账本推进与恒等式校验循环，支持跨月 `T -> T+1` 调仓。

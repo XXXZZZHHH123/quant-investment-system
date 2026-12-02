@@ -132,7 +132,15 @@ def _parse_finra_pipe(payload: bytes) -> ParseResult:
 def _parse_cta_csv(payload: bytes) -> ParseResult:
     text = _decode_text(payload)
     reader = csv.reader(io.StringIO(text))
+    note: str | None = None
     header = next(reader, None)
+
+    # Real NYSE CTA EODSUM files start with a single-column timestamp banner line
+    # (e.g. "Tue Dec 01 21:26:29 EDT 2026 prod") before the CSV header row.
+    if header is not None and len(header) == 1 and header[0].strip():
+        note = header[0].strip()
+        header = next(reader, None)
+
     if not header or len(header) < 2:
         return ParseResult(
             ok=False,
@@ -141,4 +149,4 @@ def _parse_cta_csv(payload: bytes) -> ParseResult:
         )
 
     row_count = sum(1 for row in reader if any(cell.strip() for cell in row))
-    return ParseResult(ok=True, row_count=row_count, note=None)
+    return ParseResult(ok=True, row_count=row_count, note=note)

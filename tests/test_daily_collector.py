@@ -413,3 +413,22 @@ def test_load_dotenv_file_and_cli_dry_run(tmp_path: Path) -> None:
     assert proc.returncode == 0
     assert "dry-run" in proc.stdout
     assert "CTA.Summary.EODSUM.20241101.csv" in proc.stdout
+
+
+def test_cta_csv_parser_handles_nyse_timestamp_preamble() -> None:
+    from qis.data.collector.parsers import validate_and_count_rows
+
+    payload = (
+        b"Tue Dec 01 21:26:29 EDT 2026 prod\n"
+        b"Msg Cat/Type,TransTime,SeqNum,Symbol,instrumentType,partiId,lastClosePrice\n"
+        b"FractionalConsolidatedEODSummary,_16:15:00.,_1,A,Equity,NYSE,179.810000\n"
+        b"FractionalParticipantEODSummary,_16:15:00.,_2,A,Equity,FINRA,179.887500\n"
+    )
+    res = validate_and_count_rows("cta_csv", payload)
+    assert res.ok is True
+    assert res.row_count == 2
+    assert res.note == "Tue Dec 01 21:26:29 EDT 2026 prod"
+
+    bad = validate_and_count_rows("cta_csv", b"Tue Dec 01 21:26:29 EDT 2026 prod\n")
+    assert bad.ok is False
+    assert bad.row_count is None
