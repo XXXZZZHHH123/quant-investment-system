@@ -13,14 +13,16 @@
 - [x] `T4-02` (@xzh) L01 美股交易日历与 T+1 交收日历模块（`src/qis/calendar/`）
 - [x] `T4-03` (@xzh) L02 DuckDB + Parquet 物理存储与严格 PIT 查询层（`src/qis/data/`）
 - [x] `T4-06` (@xzh) L03 S01 E/P 因子 + L06 V00/V01 账本回测引擎（全部 5 条 §6.12 黄金回归测试打绿）
-- [ ] `T4-07` (@xzh & @lqy · 联合收口) 50–100 只受限样本端到端压测与阶段 4 结项评审（决定是否解锁阶段 5 Sharadar 采购）
+- [x] `T4-07` (@xzh) 端到端实验 CLI、多月调仓与 80 股 3 个月受限样本压测套件（待完成前瞻采集器 5 日运行验收与阶段 4 结项评审）
 
 ## 待确认 / 外部事项
+- GitHub Secrets 配置 `SEC_USER_AGENT` 并触发 `collect_daily.yml`，累计前瞻采集器连续 5 个交易日稳定运行记录；
 - `lqy` 加入仓库并跑通 WSL 原生目录 `uv sync && uv run pytest`；
 - 两人各自本地 `.env` 配置合规 `SEC_USER_AGENT`；
-- 确认阶段 4 采集器长期归档存储（先用 GitHub Actions Artifacts 90 天验收，后续按需接对象存储）。
+- 确认阶段 4 采集器长期归档存储（先用 GitHub Actions Artifacts 90 天验收，后续按需接对象存储）与阶段 4 结项评审（决定是否解锁阶段 5 Sharadar 采购）。
 
 ## 迭代流水
+- `2026-12-02` | `@xzh` | 完成 `T4-07` 端到端实验管道与压测：`UnadjustedLedgerEngine.run_multi_period`、`src/qis/backtest/runner.py`、`scripts/run_experiment.py` 跨平台 CLI 与 `tests/test_stress_e2e.py`（80 发行人 3 个月 V00/V01 4 档成本压测 + Parquet 逐位一致重放，49 passed）
 - `2026-12-02` | `@xzh` | 完成 `T4-06` L03 三层去重股票池 + S01 E/P 因子 + V00/V01 目标生成 + L06 未复权账本回测引擎，**全部 5 条 §6.12 黄金回归测试打绿**（46 passed, 0 xfailed，10 bp 期末净值 `1.00230860`，差额 `0`）
 - `2026-12-02` | `@xzh` | 完成 `T4-03` L02 DuckDB + Parquet 物理存储与严格 PIT 查询层（`store.py`、`snapshot.py`、`golden_fixture.py` 与 `tests/test_pit_store.py`），并打绿黄金回归测试首条用例 `test_t1_non_settlement_day_ex_dividend`
 - `2026-12-02` | `@xzh` | 完成 `T4-02` L01 美股交易日历与 T+1 交收日历模块（`src/qis/calendar/us_calendar.py`、`populate_calendar_table`、接入黄金测试日历依赖与 `tests/test_calendar.py`），本地三项校验全绿

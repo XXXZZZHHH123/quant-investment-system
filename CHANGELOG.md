@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Added
+- **T4-07 端到端实验编排器、跨平台 CLI 与 80 股受限样本压测**：
+  - 在 `src/qis/backtest/engine.py` 新增 `UnadjustedLedgerEngine.run_multi_period(...)`，与 `run(...)` 共享同一套账本推进与恒等式校验循环，支持跨月 `T -> T+1` 调仓。
+  - 新增 `src/qis/backtest/runner.py`（`ExperimentReport`、`run_s01_experiment`），自动编排 L01/L02/L03/L06 全链路并批量跑完 `0/10/25/50 bps` 敏感性档位。
+  - 完善跨平台 CLI `scripts/run_experiment.py`（支持 `--source golden|parquet|duckdb` 与 `--output-json` 确定性摘要导出）。
+  - 新增 `tests/test_stress_e2e.py`：80 发行人 / 88 证券 / 95 上市记录 3 个月跨月调仓压测（覆盖双类别股、盘后前瞻陷阱、跨月未到账分红、拆股、零佣金并购与停牌）、Parquet 逐位一致重放及 CLI 端到端测试（全量 `49 passed, 0 xfailed`）。
 - **T4-06 L03 S01 E/P 因子与 L06 V00/V01 未复权账本回测引擎**：
   - 新增 `src/qis/universe/builder.py`（`ThreeTierUniverseBuilder`）：实现 `listing_id` → `security_id` → `issuer_id` 三层身份去重、普通股过滤与确定性审计输出。
   - 新增 `src/qis/factors/s01_ep.py`（`S01EpFactorEngine`）：严格 PIT 计算 `TTM Net Income / (Shares * Close_raw)`，缺失字段或非正市值诚实标记 `missing_data` / `unratable`。
