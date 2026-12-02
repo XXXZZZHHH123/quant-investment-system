@@ -21,6 +21,7 @@
 - 确认阶段 4 采集器长期归档存储（先用 GitHub Actions Artifacts 90 天验收，后续按需接对象存储）。
 
 ## 迭代流水
+- `2026-12-02` | `@xzh` | 更新 `AGENTS.md` 默认提交流程为「推送特性分支 → `gh pr create` → `gh pr checks --watch` → `gh pr merge`」
 - `2026-12-02` | `@xzh` | 完成 `T4-05` 免费前瞻自动采集器 MVP（`src/qis/data/collector/`、`scripts/collect_daily.py`、`ingest_manifest.parquet` 与定时采集工作流）并通过全量校验
 - `2026-12-02` | `@xzh` | 切至 All-in-GitHub 文档与进度管理，建立 `docs/PROGRESS.md` 与 `docs/COLLAB_GUIDE.md`
 - `2026-12-02` | `@xzh` | 合入 `T4-04b`（L02 7 张表 DDL + L03/L06 Protocol 契约冻结），启动 `T4-05` 免费前瞻采集器

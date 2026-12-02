@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
   - 在 `DECISIONS.md` 新增 `ADR-004` 记录 All-in-GitHub 单平台文档闭环决策。
 
 ### Changed
+- 更新 `AGENTS.md` 第 8 节：将默认提交流程切换为「推送特性分支 → `gh pr create` 提交 PR → `gh pr checks --watch` 等待 CI 全绿 → `gh pr merge` 合并」。
 - 更新 `AGENTS.md` 与 `README.md`：移除日常同步更新 Google Drive《QIS项目进度日志》的要求，改为在 PR 内原子更新 `docs/PROGRESS.md` 与 `CHANGELOG.md`。
 
 ### Historical (Pre-All-in-GitHub)
