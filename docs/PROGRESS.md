@@ -12,7 +12,7 @@
 - [x] `T4-05` (@xzh) 免费前瞻自动采集器 MVP 与 `ingest_manifest.parquet`
 - [x] `T4-02` (@xzh) L01 美股交易日历与 T+1 交收日历模块（`src/qis/calendar/`）
 - [x] `T4-03` (@xzh) L02 DuckDB + Parquet 物理存储与严格 PIT 查询层（`src/qis/data/`）
-- [ ] `T4-06` (@lqy · 顺位 3，依赖 T4-02/03/04/04b) L03 S01 E/P 因子 + L06 V00/V01 账本回测引擎（打绿黄金回归测试）
+- [x] `T4-06` (@xzh) L03 S01 E/P 因子 + L06 V00/V01 账本回测引擎（全部 5 条 §6.12 黄金回归测试打绿）
 - [ ] `T4-07` (@xzh & @lqy · 联合收口) 50–100 只受限样本端到端压测与阶段 4 结项评审（决定是否解锁阶段 5 Sharadar 采购）
 
 ## 待确认 / 外部事项
@@ -21,6 +21,7 @@
 - 确认阶段 4 采集器长期归档存储（先用 GitHub Actions Artifacts 90 天验收，后续按需接对象存储）。
 
 ## 迭代流水
+- `2026-12-02` | `@xzh` | 完成 `T4-06` L03 三层去重股票池 + S01 E/P 因子 + V00/V01 目标生成 + L06 未复权账本回测引擎，**全部 5 条 §6.12 黄金回归测试打绿**（46 passed, 0 xfailed，10 bp 期末净值 `1.00230860`，差额 `0`）
 - `2026-12-02` | `@xzh` | 完成 `T4-03` L02 DuckDB + Parquet 物理存储与严格 PIT 查询层（`store.py`、`snapshot.py`、`golden_fixture.py` 与 `tests/test_pit_store.py`），并打绿黄金回归测试首条用例 `test_t1_non_settlement_day_ex_dividend`
 - `2026-12-02` | `@xzh` | 完成 `T4-02` L01 美股交易日历与 T+1 交收日历模块（`src/qis/calendar/us_calendar.py`、`populate_calendar_table`、接入黄金测试日历依赖与 `tests/test_calendar.py`），本地三项校验全绿
 - `2026-12-02` | `@xzh` | 更新 `AGENTS.md` 默认提交流程为「推送特性分支 → `gh pr create` → `gh pr checks --watch` → `gh pr merge`」
