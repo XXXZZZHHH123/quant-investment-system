@@ -22,6 +22,7 @@
 - 确认阶段 4 采集器长期归档存储（先用 GitHub Actions Artifacts 90 天验收，后续按需接对象存储）与阶段 4 结项评审（决定是否解锁阶段 5 Sharadar 采购）。
 
 ## 迭代流水
+- `2026-12-02` | `@xzh` | 修复 `cta_eodsum` 解析器兼容 NYSE CTA 真实文件首行单列时间戳横幅（`Tue Dec 01 ... prod`），并在 `tests/test_daily_collector.py` 补充回归测试
 - `2026-12-02` | `@xzh` | 完成 `T4-07` 端到端实验管道与压测：`UnadjustedLedgerEngine.run_multi_period`、`src/qis/backtest/runner.py`、`scripts/run_experiment.py` 跨平台 CLI 与 `tests/test_stress_e2e.py`（80 发行人 3 个月 V00/V01 4 档成本压测 + Parquet 逐位一致重放，49 passed）
 - `2026-12-02` | `@xzh` | 完成 `T4-06` L03 三层去重股票池 + S01 E/P 因子 + V00/V01 目标生成 + L06 未复权账本回测引擎，**全部 5 条 §6.12 黄金回归测试打绿**（46 passed, 0 xfailed，10 bp 期末净值 `1.00230860`，差额 `0`）
 - `2026-12-02` | `@xzh` | 完成 `T4-03` L02 DuckDB + Parquet 物理存储与严格 PIT 查询层（`store.py`、`snapshot.py`、`golden_fixture.py` 与 `tests/test_pit_store.py`），并打绿黄金回归测试首条用例 `test_t1_non_settlement_day_ex_dividend`
