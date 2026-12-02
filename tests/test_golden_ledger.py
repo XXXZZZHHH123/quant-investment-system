@@ -25,6 +25,7 @@ from qis.backtest.contracts import (
     FillRecord,
     LedgerBacktestEngine,
 )
+from qis.calendar import USMarketCalendar
 from qis.data.contracts import (
     CorporateActionRecord,
     DailyBarRaw,
@@ -53,7 +54,7 @@ def _require_l02_snapshot() -> DataSnapshot:
 
 
 def _require_l01_calendar() -> MarketCalendarProtocol:
-    raise NotImplementedError("Pending T4-02 L01 MarketCalendar implementation")
+    return USMarketCalendar()
 
 
 def _require_l03_universe_builder() -> UniverseBuilder:
