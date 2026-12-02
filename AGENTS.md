@@ -54,4 +54,5 @@
   1. `uv run ruff check .`
   2. `uv run mypy src`
   3. `uv run pytest`
-- 每次完成任务或提交 PR 前，必须顺手更新 `docs/PROGRESS.md`（勾选已完成项 `[x]` 并在「迭代流水」顶部追加一行）与 `CHANGELOG.md`（重大决策同步更新 `DECISIONS.md`），所有进度与代码均在本地 `docs/` 及仓库根目录中原子合入 `main`。
+- 每次完成任务或提交 PR 前，必须顺手更新 `docs/PROGRESS.md`（勾选已完成项 `[x]` 并在「迭代流水」顶部追加一行）与 `CHANGELOG.md`（重大决策同步更新 `DECISIONS.md`）。
+- **默认提交流程（PR + CI 门禁）**：除非用户明确要求本地直合 `main`，否则默认采用「推送特性分支 → 使用 `gh pr create` 提交 PR 到 `main` → 使用 `gh pr checks --watch` 等待 CI 全绿 → 通过后使用 `gh pr merge` 合并」；在 macOS Homebrew 环境下若默认 `PATH` 未包含 `/opt/homebrew/bin`，可直接使用 `/opt/homebrew/bin/gh`。

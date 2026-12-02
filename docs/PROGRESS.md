@@ -22,6 +22,7 @@
 
 ## 迭代流水
 - `2026-12-02` | `@xzh` | 完成 `T4-02` L01 美股交易日历与 T+1 交收日历模块（`src/qis/calendar/us_calendar.py`、`populate_calendar_table`、接入黄金测试日历依赖与 `tests/test_calendar.py`），本地三项校验全绿
+- `2026-12-02` | `@xzh` | 更新 `AGENTS.md` 默认提交流程为「推送特性分支 → `gh pr create` → `gh pr checks --watch` → `gh pr merge`」
 - `2026-12-02` | `@xzh` | 完成 `T4-05` 免费前瞻自动采集器 MVP（`src/qis/data/collector/`、`scripts/collect_daily.py`、`ingest_manifest.parquet` 与定时采集工作流）并通过全量校验
 - `2026-12-02` | `@xzh` | 切至 All-in-GitHub 文档与进度管理，建立 `docs/PROGRESS.md` 与 `docs/COLLAB_GUIDE.md`
 - `2026-12-02` | `@xzh` | 合入 `T4-04b`（L02 7 张表 DDL + L03/L06 Protocol 契约冻结），启动 `T4-05` 免费前瞻采集器
