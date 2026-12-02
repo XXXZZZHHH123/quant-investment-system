@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Added
+- **T4-06 L03 S01 E/P 因子与 L06 V00/V01 未复权账本回测引擎**：
+  - 新增 `src/qis/universe/builder.py`（`ThreeTierUniverseBuilder`）：实现 `listing_id` → `security_id` → `issuer_id` 三层身份去重、普通股过滤与确定性审计输出。
+  - 新增 `src/qis/factors/s01_ep.py`（`S01EpFactorEngine`）：严格 PIT 计算 `TTM Net Income / (Shares * Close_raw)`，缺失字段或非正市值诚实标记 `missing_data` / `unratable`。
+  - 新增 `src/qis/strategies/s01_value/targets.py`（`S01TargetGenerator`）：同时支持 `v01_ep` 选股与 `v00_equal_weight` 基准，按 `1 / top_n` 权重与 `T` 收盘价冻结目标股数。
+  - 新增 `src/qis/backtest/engine.py`（`UnadjustedLedgerEngine`）：完整实现开盘前强制换股并购/拆股、分红支付日结算、除息日应收确认、开盘先卖后买与可用现金隔离缩减、以及逐日高精度 `Decimal` 恒等式对账校验（`reconciliation_diff <= 1e-8`）。
+  - 全面接入 `tests/test_golden_ledger.py` 并移除全部 `xfail` 标记，**§6.12 黄金回归测试 5/5 全部通过**（`0/10/25/50 bps` 净值与 10 bp 期末净值 `1.00230860` 零误差）；新增 `tests/test_backtest_engine.py` 单元测试（全量 `46 passed, 0 xfailed`）。
 - **T4-03 L02 DuckDB + Parquet 物理存储与严格 PIT 查询层**：
   - 新增 `src/qis/data/store.py`（`DuckDBPitStore`）：支持 `:memory:` 与文件持久化建库、7 张核心表类型化幂等 upsert、日历表填充，以及按主键确定性排序的 Parquet 快照导出/导入（`export_parquet` / `import_parquet`）。
   - 新增 `src/qis/data/snapshot.py`（`DuckDBDataSnapshot`）：完整实现 `DataSnapshot` Protocol，强制拒绝 naive datetime、严格执行 `available_at <= min(as_of_et, sealed_at_et)` 双时钟截点、仅返回 `unadjusted` 日线并保留高精 `Decimal`，同时支持 SCD2 + `revision_id` 修订版本裁决。

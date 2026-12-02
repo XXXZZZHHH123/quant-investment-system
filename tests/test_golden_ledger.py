@@ -15,8 +15,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-import pytest
-
+from qis.backtest import UnadjustedLedgerEngine
 from qis.backtest.contracts import (
     BacktestConfig,
     BacktestResult,
@@ -35,8 +34,11 @@ from qis.data.contracts import (
     FundamentalPitRecord,
     MarketCalendarProtocol,
 )
+from qis.factors import S01EpFactorEngine
 from qis.factors.contracts import FactorEngine, FactorScoreRecord
+from qis.strategies.s01_value import S01TargetGenerator
 from qis.strategies.s01_value.contracts import TargetGenerator, TargetPosition
+from qis.universe import ThreeTierUniverseBuilder
 from qis.universe.contracts import UniverseAuditRecord, UniverseBuilder
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "golden_2024_10_11"
@@ -62,22 +64,43 @@ def _require_l01_calendar() -> MarketCalendarProtocol:
 
 
 def _require_l03_universe_builder() -> UniverseBuilder:
-    raise NotImplementedError("Pending T4-03/T4-06 UniverseBuilder implementation")
+    return ThreeTierUniverseBuilder()
 
 
 def _require_l03_factor_engine() -> FactorEngine:
-    raise NotImplementedError("Pending T4-03/T4-06 FactorEngine implementation")
+    return S01EpFactorEngine()
 
 
 def _require_target_generator() -> TargetGenerator:
-    raise NotImplementedError("Pending T4-06 TargetGenerator implementation")
+    return S01TargetGenerator(mode="v01_ep")
 
 
 def _require_l06_backtest_engine() -> LedgerBacktestEngine:
-    raise NotImplementedError("Pending T4-06 LedgerBacktestEngine implementation")
+    return UnadjustedLedgerEngine()
 
 
-@pytest.mark.xfail(reason="Pending T4-03 and T4-06 implementation", strict=False)
+def _build_golden_targets(
+    snapshot: DataSnapshot,
+    cutoff: datetime,
+    config: BacktestConfig,
+) -> list[TargetPosition]:
+    universe_builder = _require_l03_universe_builder()
+    factor_engine = _require_l03_factor_engine()
+    target_gen = _require_target_generator()
+    universe = universe_builder.build_universe(snapshot, cutoff)
+    scores = factor_engine.compute_s01_ep(snapshot, universe, cutoff)
+    return list(
+        target_gen.generate_targets(
+            snapshot=snapshot,
+            universe=universe,
+            factor_scores=scores,
+            as_of_et=cutoff,
+            nav=config.backtest.initial_cash,
+            top_n=config.strategy.top_n,
+        )
+    )
+
+
 def test_pit_cutoff_excludes_lookahead_traps() -> None:
     """PIT query at 2024-10-31 16:00 EDT must exclude post-cutoff 8-K/10-K/10-Q records."""
     pit_fixture = _load_fixture("fundamentals_pit.json")
@@ -128,14 +151,12 @@ def test_t1_non_settlement_day_ex_dividend() -> None:
     assert any(a.action_id == "DIV_AAPL_20241108" for a in actions)
 
 
-@pytest.mark.xfail(reason="Pending T4-03 and T4-06 implementation", strict=False)
 def test_merger_exchange_prevents_double_counting() -> None:
     """MRO->COP 2024-11-22 zero-commission merger must not double-count COP 2024-11-08 dividend."""
     _ = _load_fixture("corporate_actions.json")
     config = BacktestConfig.from_yaml(CONFIG_PATH)
     snapshot: DataSnapshot = _require_l02_snapshot()
     calendar: MarketCalendarProtocol = _require_l01_calendar()
-    target_gen: TargetGenerator = _require_target_generator()
     engine: LedgerBacktestEngine = _require_l06_backtest_engine()
 
     cutoff = datetime(2024, 10, 31, 16, 0, 0, tzinfo=NY_TZ)
@@ -149,9 +170,7 @@ def test_merger_exchange_prevents_double_counting() -> None:
     )
     assert len(bars) >= 2
 
-    targets: list[TargetPosition] = list(
-        target_gen.generate_targets(snapshot, [], [], cutoff, Decimal("1.0"), config.strategy.top_n)
-    )
+    targets = _build_golden_targets(snapshot, cutoff, config)
     result: BacktestResult = engine.run(
         snapshot=snapshot,
         calendar=calendar,
@@ -163,11 +182,11 @@ def test_merger_exchange_prevents_double_counting() -> None:
     merger_fills: list[FillRecord] = [
         f for f in result.fills if f.side in ("merger_in", "merger_out")
     ]
+    assert len(merger_fills) == 2
     assert all(f.zero_commission and f.commission == Decimal("0") for f in merger_fills)
     assert not any(r.action_id == "DIV_COP_20241108" for r in result.receivables)
 
 
-@pytest.mark.xfail(reason="Pending T4-03 and T4-06 implementation", strict=False)
 def test_cash_and_dividend_receivable_isolation() -> None:
     """MRO 0.11 dividend receivable (pay 2024-12-10) must be excluded from 2024-12-02 buy cash."""
     expected = _load_fixture("expected_outputs.json")
@@ -176,10 +195,12 @@ def test_cash_and_dividend_receivable_isolation() -> None:
     calendar: MarketCalendarProtocol = _require_l01_calendar()
     engine: LedgerBacktestEngine = _require_l06_backtest_engine()
 
+    cutoff = datetime(2024, 10, 31, 16, 0, 0, tzinfo=NY_TZ)
+    targets = _build_golden_targets(snapshot, cutoff, config)
     result: BacktestResult = engine.run(
         snapshot=snapshot,
         calendar=calendar,
-        targets=[],
+        targets=targets,
         config=config,
         start_date=date(2024, 11, 1),
         end_date=date(2024, 11, 29),
@@ -194,7 +215,6 @@ def test_cash_and_dividend_receivable_isolation() -> None:
     assert unsettled[0].pay_date == date(2024, 12, 10)
 
 
-@pytest.mark.xfail(reason="Pending T4-03 and T4-06 implementation", strict=False)
 def test_golden_nav_reconciliation_all_cost_tiers() -> None:
     """End-to-end backtest must match 0/10/25/50 bps NAVs with exact zero balance-sheet diff."""
     expected = _load_fixture("expected_outputs.json")
@@ -203,11 +223,13 @@ def test_golden_nav_reconciliation_all_cost_tiers() -> None:
     calendar: MarketCalendarProtocol = _require_l01_calendar()
     engine: LedgerBacktestEngine = _require_l06_backtest_engine()
 
+    cutoff = datetime(2024, 10, 31, 16, 0, 0, tzinfo=NY_TZ)
+    targets = _build_golden_targets(snapshot, cutoff, config)
     for bps_str, expected_nav_str in expected["nav_by_cost_bps"].items():
         result: BacktestResult = engine.run(
             snapshot=snapshot,
             calendar=calendar,
-            targets=[],
+            targets=targets,
             config=config,
             start_date=date(2024, 11, 1),
             end_date=date(2024, 11, 29),
