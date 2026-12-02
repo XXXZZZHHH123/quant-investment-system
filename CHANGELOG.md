@@ -7,6 +7,10 @@ All notable changes to this project will be documented in this file.
 - **修复 CTA EODSUM 真实文件首行时间戳横幅解析失败**：`src/qis/data/collector/parsers.py` 的 `_parse_cta_csv` 现支持跳过 NYSE CTA EODSUM 文件首行单列时间戳横幅（并将其记入 `notes` 审计字段），同步在 `tests/test_daily_collector.py` 增加回归测试。
 
 ### Added
+- **免费前瞻采集器 → L02 DuckDB 入库适配器**：
+  - 新增 `src/qis/data/adapters/us_free_raw.py`（`IngestSummary`、`ingest_free_raw_day`）：解析 `sec_company_tickers_exchange`、`nasdaq_listed`、`nasdaq_otherlisted`（含 ISO MIC 映射与 `Test Issue`/`ETF`/`NextShares` 识别）及真实 NYSE `cta_eodsum`（兼容首行时间戳横幅、优先 Consolidated、空白价严格保留 `None` 不填 0），按 SEC CIK 自动建立三层身份并从 `ingest_manifest.parquet` 精确提取 `available_at`/`ingested_at`。
+  - 新增跨平台入库 CLI `scripts/ingest_raw_to_l02.py`（支持 `--trade-date`、`--db-path` 与可选 `--export-parquet-dir`）。
+  - 新增 `tests/test_us_free_adapter.py` 5 组离线联调测试（覆盖 `GOOG`/`GOOGL` 双类别股三层去重联调、ETF/测试股处理、CTA 横幅与空白价校验、幂等重入库与 CLI 端到端测试，全量 `55 passed`）。
 - **T4-07 端到端实验编排器、跨平台 CLI 与 80 股受限样本压测**：
   - 在 `src/qis/backtest/engine.py` 新增 `UnadjustedLedgerEngine.run_multi_period(...)`，与 `run(...)` 共享同一套账本推进与恒等式校验循环，支持跨月 `T -> T+1` 调仓。
   - 新增 `src/qis/backtest/runner.py`（`ExperimentReport`、`run_s01_experiment`），自动编排 L01/L02/L03/L06 全链路并批量跑完 `0/10/25/50 bps` 敏感性档位。
