@@ -26,6 +26,8 @@ from qis.backtest.contracts import (
     LedgerBacktestEngine,
 )
 from qis.calendar import USMarketCalendar
+from qis.data import DuckDBPitStore
+from qis.data.adapters.golden_fixture import load_golden_fixture_into_store
 from qis.data.contracts import (
     CorporateActionRecord,
     DailyBarRaw,
@@ -50,7 +52,9 @@ def _load_fixture(name: str) -> dict[str, Any]:
 
 
 def _require_l02_snapshot() -> DataSnapshot:
-    raise NotImplementedError("Pending T4-03 L02 DuckDB/Parquet DataSnapshot implementation")
+    store = DuckDBPitStore(":memory:")
+    load_golden_fixture_into_store(store, FIXTURE_DIR)
+    return store.snapshot(as_of_et=datetime(2024, 11, 30, 9, 0, 0, tzinfo=NY_TZ))
 
 
 def _require_l01_calendar() -> MarketCalendarProtocol:
@@ -103,7 +107,6 @@ def test_pit_cutoff_excludes_lookahead_traps() -> None:
     )
 
 
-@pytest.mark.xfail(reason="Pending T4-03 and T4-06 implementation", strict=False)
 def test_t1_non_settlement_day_ex_dividend() -> None:
     """AAPL 2024-11-08 ex-div & 2024-11-11 Veterans Day non-settlement record date handling."""
     _ = _load_fixture("corporate_actions.json")

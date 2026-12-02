@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Added
+- **T4-03 L02 DuckDB + Parquet 物理存储与严格 PIT 查询层**：
+  - 新增 `src/qis/data/store.py`（`DuckDBPitStore`）：支持 `:memory:` 与文件持久化建库、7 张核心表类型化幂等 upsert、日历表填充，以及按主键确定性排序的 Parquet 快照导出/导入（`export_parquet` / `import_parquet`）。
+  - 新增 `src/qis/data/snapshot.py`（`DuckDBDataSnapshot`）：完整实现 `DataSnapshot` Protocol，强制拒绝 naive datetime、严格执行 `available_at <= min(as_of_et, sealed_at_et)` 双时钟截点、仅返回 `unadjusted` 日线并保留高精 `Decimal`，同时支持 SCD2 + `revision_id` 修订版本裁决。
+  - 新增 `src/qis/data/adapters/golden_fixture.py`（`load_golden_fixture_into_store`）加载 §6.12 黄金夹具，并接入 `tests/test_golden_ledger.py`（移除 `test_t1_non_settlement_day_ex_dividend` 的 `xfail`，正式打绿首条黄金验收用例）。
+  - 新增 `tests/test_pit_store.py` 覆盖 PIT 前瞻陷阱拦截、`sealed_at_et` 封存截点、MRO 退市生效期边界、修订覆盖与 Parquet 往返确定性测试。
 - **T4-02 L01 美股交易日历与 T+1 交收日历模块**：
   - 新增 `src/qis/calendar/us_calendar.py`（纯 Python 实现，零新增重依赖）：提供冻结 Pydantic v2 模型 `CalendarDayRecord`、`USMarketCalendar`（完整满足 `MarketCalendarProtocol`，覆盖 NYSE/Nasdaq 法定休市日、历史临时休市、哥伦布日/退伍军人节银行非交收日、13:00 ET 提前收市、`ex_dividend_date`、`month_end_trading_day` 等）及 DuckDB `calendar_market_settlement` 幂等写入函数 `populate_calendar_table`。
   - 更新 `src/qis/calendar/__init__.py` 导出 L01 公共接口，并将 `tests/test_golden_ledger.py` 中的 `_require_l01_calendar()` 接入 `USMarketCalendar`。
