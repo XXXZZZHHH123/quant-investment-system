@@ -25,3 +25,9 @@
   3. 所有脚本使用纯 Python 编写，强制 `pathlib.Path` 与 `encoding="utf-8"`。
   4. 仓库治理规则沉淀至工具无关的 `AGENTS.md`，并在 `.gitignore` 中屏蔽各 IDE/AI 工具的本地私有配置目录。
   5. 鉴于两位协作者分别使用 macOS 与 Windows WSL Linux（同属类 Unix 环境），GitHub Actions CI 统一收敛为单环境 `ubuntu-latest`，同时保留 `tzdata` 依赖与 `.gitattributes` LF 规范以维持代码层面的跨平台洁净度。
+
+## ADR-004：All-in-GitHub 单平台文档与进度闭环
+- **状态**：已采纳
+- **背景**：双平台同步维护（GitHub 仓库 + Google Drive《QIS项目进度日志》）容易产生状态漂移与额外人工同步开销，且不利于 AI 编程代理自动读取和更新进度。
+- **决策**：采用 **All-in-GitHub 单平台闭环**，将日常任务进度、协作规范与工程文档全部以纯文本 Markdown 维护在仓库 `docs/` 目录下（`docs/PROGRESS.md` 与 `docs/COLLAB_GUIDE.md`），进度更新与代码变更在同一 PR 中原子合入 `main`。
+- **约束**：Google Drive 仅保留为历史研究总纲与大 CSV 的只读冷归档，日常开发与 PR 评审不再要求更新 Google Drive。

@@ -1,20 +1,84 @@
-# US Free-Tier Data Collector Configuration (v0.1)
-# Placeholder config for Stage 4 zero-subscription dual-track data pipeline.
+# US Free-Tier Forward Daily Data Collector Configuration (v0.2)
+# Track 1 of Route 1 (Zero-Subscription Forward Collector, §6.14).
+# All timestamps are persisted in UTC and evaluated against America/New_York cutoffs.
 
-config_version: "collector_us_free_v0.1"
+config_version: "collector_us_free_v0.2"
+
 collector:
   region: "US"
   timezone: "America/New_York"
+  window_start_et: "18:00:00"
+  window_end_et: "19:30:00"
+  cutoff_time_et: "20:00:00"
+  timeout_seconds: 30.0
+  max_retries: 2
+  retry_backoff_seconds: 1.0
+  default_user_agent: "QIS-Collector/0.1"
   storage:
     raw_dir: "data/raw"
     curated_dir: "data/curated"
+    manifest_filename: "ingest_manifest.parquet"
     db_path: "data/db/qis.duckdb"
 
 sources:
-  sec_edgar:
+  nasdaq_listed:
     enabled: true
+    source_id: "nasdaq_listed"
+    category: "symbol_directory"
+    url_template: "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt"
+    filename_template: "nasdaqlisted.txt"
+    parser: "nasdaq_pipe_footer"
+    rate_limit_rps: 2.0
+    check_cutoff: false
+
+  nasdaq_otherlisted:
+    enabled: true
+    source_id: "nasdaq_otherlisted"
+    category: "symbol_directory"
+    url_template: "https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt"
+    filename_template: "otherlisted.txt"
+    parser: "nasdaq_pipe_footer"
+    rate_limit_rps: 2.0
+    check_cutoff: false
+
+  sec_edgar_daily_index:
+    enabled: true
+    source_id: "sec_edgar_daily_index"
+    category: "sec_filings"
+    url_template: "https://www.sec.gov/Archives/edgar/daily-index/{year}/QTR{quarter}/master.{yyyymmdd}.idx"
+    filename_template: "master.{yyyymmdd}.idx"
+    parser: "sec_master_idx"
     user_agent_env: "SEC_USER_AGENT"
-    rate_limit_rps: 8
-  market_prices:
+    rate_limit_rps: 8.0
+    check_cutoff: false
+
+  sec_company_tickers_exchange:
     enabled: true
-    price_basis: "unadjusted"
+    source_id: "sec_company_tickers_exchange"
+    category: "symbol_directory"
+    url_template: "https://www.sec.gov/files/company_tickers_exchange.json"
+    filename_template: "company_tickers_exchange.json"
+    parser: "sec_tickers_json"
+    user_agent_env: "SEC_USER_AGENT"
+    rate_limit_rps: 8.0
+    check_cutoff: false
+
+  finra_cnms_shvol:
+    enabled: true
+    source_id: "finra_cnms_shvol"
+    category: "finra_volume"
+    url_template: "https://cdn.finra.org/equity/regsho/daily/CNMSshvol{yyyymmdd}.txt"
+    filename_template: "CNMSshvol{yyyymmdd}.txt"
+    parser: "finra_pipe"
+    rate_limit_rps: 2.0
+    check_cutoff: false
+
+  cta_eodsum:
+    enabled: true
+    source_id: "cta_eodsum"
+    category: "cta_eod_summary"
+    url_template: "https://ftp.nyse.com/cts_summary_files/CTA.Summary.EODSUM.{yyyymmdd}.csv"
+    filename_template: "CTA.Summary.EODSUM.{yyyymmdd}.csv"
+    parser: "cta_csv"
+    rate_limit_rps: 1.0
+    check_cutoff: true

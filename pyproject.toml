@@ -66,5 +66,5 @@ disallow_untyped_defs = true
 disallow_any_generics = true
 
 [[tool.mypy.overrides]]
-module = ["yaml.*"]
+module = ["yaml.*", "pyarrow.*"]
 ignore_missing_imports = true

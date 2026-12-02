@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Added
+- **T4-05 免费前瞻自动采集器 MVP（`feat/xzh-daily-collector`）**：
+  - 新增 `src/qis/data/collector/`（`config.py`、`manifest.py`、`parsers.py`、`runner.py`）：支持 Nasdaq Trader（`nasdaqlisted.txt`、`otherlisted.txt`）、SEC EDGAR（`master.idx` 与 `company_tickers_exchange.json`，强制校验合规 `SEC_USER_AGENT` 并按源限速）、FINRA CNMS（`CNMSshvol`）与 CTA EODSUM 四类免费数据源。
+  - 原样原子落盘至 `data/raw/source=<name>/date=<YYYY-MM-DD>/`，并不可变追加写入 `data/curated/ingest_manifest.parquet`（完整包含 11 项审计字段，支持 20:00 ET 截点判定与幂等重跑）。
+  - 完善 `configs/collector_us_free.yaml`（`collector_us_free_v0.2`）与跨平台 CLI `scripts/collect_daily.py`（支持 `--trade-date`、`--sources`、`--force`、`--dry-run`、`--env-file`）。
+  - 新增 `.github/workflows/collect_daily.yml`（美东交易日 18:15 EST / 19:15 EDT 自动采集并保留 90 天 Artifacts）与确定性离线测试套件 `tests/test_daily_collector.py`。
+- **All-in-GitHub 文档与进度管理迁移（`docs/xzh-all-in-github-progress`）**：
+  - 新增 [`docs/PROGRESS.md`](docs/PROGRESS.md)（Stage 4 任务清单、当前状态、待确认事项与倒序迭代流水）与 [`docs/COLLAB_GUIDE.md`](docs/COLLAB_GUIDE.md)（双人协作分支/PR/环境规范与单平台文档铁律）。
+  - 在 `DECISIONS.md` 新增 `ADR-004` 记录 All-in-GitHub 单平台文档闭环决策。
+
+### Changed
+- 更新 `AGENTS.md` 与 `README.md`：移除日常同步更新 Google Drive《QIS项目进度日志》的要求，改为在 PR 内原子更新 `docs/PROGRESS.md` 与 `CHANGELOG.md`。
+
+### Historical (Pre-All-in-GitHub)
 - **T4-04 黄金回归测试夹具与验收契约（`test/xzh-golden-fixtures`）**：
   - 在 `tests/fixtures/golden_2024_10_11/` 新增 `entities.json`、`fundamentals_pit.json`、`daily_bars_raw.json`、`corporate_actions.json`、`expected_outputs.json`（覆盖 2024-10-31 至 2024-11-29 `AAPL & MRO -> COP` 样例）。
   - 完善 `configs/s01_v01_baseline.yaml` 与 `configs/s01_v00_benchmark.yaml` 冻结实验参数（`top_n: 30`、`cost_bps: 10`、`sensitivity_bps: [0, 10, 25, 50]` 等）。

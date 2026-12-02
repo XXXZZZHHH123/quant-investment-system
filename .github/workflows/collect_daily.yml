@@ -1,0 +1,60 @@
+name: Daily Free-Tier Forward Collector
+
+on:
+  schedule:
+    # 23:15 UTC Mon-Fri = 18:15 EST (winter) / 19:15 EDT (summer)
+    # Always lands inside the 18:00-19:30 ET window before the 20:00 ET cutoff.
+    - cron: "15 23 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      trade_date:
+        description: "Optional trade date (YYYY-MM-DD); defaults to today in America/New_York"
+        required: false
+        type: string
+      force:
+        description: "Force re-fetch even if raw files already exist"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  collect:
+    name: Collect US Free-Tier Daily Sources (ubuntu-latest)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync dependencies (frozen)
+        run: uv sync --frozen
+
+      - name: Run daily forward collector
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: |
+          args=("--config" "configs/collector_us_free.yaml")
+          if [ -n "${{ inputs.trade_date }}" ]; then
+            args+=("--trade-date" "${{ inputs.trade_date }}")
+          fi
+          if [ "${{ inputs.force }}" = "true" ]; then
+            args+=("--force")
+          fi
+          uv run python scripts/collect_daily.py "${args[@]}"
+
+      - name: Upload raw snapshot and ingest_manifest artifact (90-day retention)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qis-daily-collector-${{ github.run_id }}
+          path: |
+            data/raw/
+            data/curated/ingest_manifest.parquet
+          retention-days: 90
+          if-no-files-found: warn
