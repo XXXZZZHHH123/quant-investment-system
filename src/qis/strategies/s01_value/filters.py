@@ -104,11 +104,16 @@ def evaluate_technical(
     candidates: Sequence[TargetPosition],
     cutoff: datetime,
     config: S01FilterConfig,
+    *,
+    price_cutoff: datetime | None = None,
 ) -> dict[str, FilterDecision]:
     """Compare the last close with a split-normalized, contiguous close average."""
     if not candidates:
         return {}
 
+    bar_as_of = cutoff if price_cutoff is None else price_cutoff
+    if bar_as_of.date() != cutoff.date():
+        raise ValueError("Price and signal cutoffs must be in the same session.")
     days = [cutoff.date()]
     for _ in range(config.technical_lookback_trading_days - 1):
         days.append(calendar.previous_trading_day(days[-1]))
@@ -116,8 +121,8 @@ def evaluate_technical(
     trading_days = set(days)
     securities = tuple(target.security_id for target in candidates)
     bars: dict[str, dict[date, DailyBarRaw]] = defaultdict(dict)
-    for bar in snapshot.get_daily_bars(securities, days[0], days[-1], cutoff):
-        if bar.trade_date not in trading_days or bar.available_at > cutoff:
+    for bar in snapshot.get_daily_bars(securities, days[0], days[-1], bar_as_of):
+        if bar.trade_date not in trading_days or bar.available_at > bar_as_of:
             continue
         prev = bars[bar.security_id].get(bar.trade_date)
         if prev is None or (bar.available_at, bar.source_id) > (prev.available_at, prev.source_id):

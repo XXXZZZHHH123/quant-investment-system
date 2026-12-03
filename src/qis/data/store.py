@@ -49,15 +49,19 @@ _TABLE_ORDER_BY: dict[str, str] = {
 class DuckDBPitStore:
     """Persistent or in-memory L02 DuckDB + Parquet Point-in-Time data store."""
 
-    def __init__(self, db_path: Path | str = ":memory:") -> None:
+    def __init__(self, db_path: Path | str = ":memory:", *, read_only: bool = False) -> None:
         if str(db_path) != ":memory:":
             resolved = Path(db_path)
-            resolved.parent.mkdir(parents=True, exist_ok=True)
+            if not read_only:
+                resolved.parent.mkdir(parents=True, exist_ok=True)
             target = str(resolved)
         else:
             target = ":memory:"
-        self._conn = duckdb.connect(target)
-        apply_schema(self._conn)
+        if read_only and target == ":memory:":
+            raise ValueError("Read-only mode requires an existing DuckDB file.")
+        self._conn = duckdb.connect(target, read_only=read_only)
+        if not read_only:
+            apply_schema(self._conn)
 
     def __enter__(self) -> DuckDBPitStore:
         return self

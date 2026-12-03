@@ -50,6 +50,7 @@ class RebalanceAudit(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     signal_cutoff: datetime
+    price_cutoff: datetime
     execution_date: date
     excluded_before_ranking: dict[str, str]
     candidates: tuple[CandidateAudit, ...]
@@ -155,7 +156,10 @@ def run_s01_filter_comparison(
     for execution_date in rebalance_dates:
         cutoff = calendar.market_close_et(calendar.previous_trading_day(execution_date))
         universe = universe_builder.build_universe(snapshot, cutoff)
-        scores = factor_engine.compute_s01_ep(snapshot, universe, cutoff)
+        price_cutoff = config.market.price_cutoff(cutoff)
+        scores = factor_engine.compute_s01_ep(
+            snapshot, universe, cutoff, as_of_price_et=price_cutoff
+        )
         ep_by_security: dict[str, Decimal] = {}
         excluded: dict[str, str] = {}
         for score in scores:
@@ -173,11 +177,14 @@ def run_s01_filter_comparison(
             cutoff,
             ONE,
             config.strategy.top_n,
+            as_of_price_et=price_cutoff,
         )
         quality = evaluate_quality(
             snapshot, candidates, cutoff, filters, config.factors.max_report_staleness_days
         )
-        technical = evaluate_technical(snapshot, calendar, candidates, cutoff, filters)
+        technical = evaluate_technical(
+            snapshot, calendar, candidates, cutoff, filters, price_cutoff=price_cutoff
+        )
         selected: dict[str, tuple[str, ...]] = {}
         for name, require_quality, require_technical in _VARIANTS:
             targets = tuple(
@@ -192,6 +199,7 @@ def run_s01_filter_comparison(
         audits.append(
             RebalanceAudit(
                 signal_cutoff=cutoff,
+                price_cutoff=price_cutoff,
                 execution_date=execution_date,
                 excluded_before_ranking=excluded,
                 candidates=tuple(

@@ -65,9 +65,7 @@ def _compute_rebalance_execution_dates(
             f"start_date {start_date.isoformat()} must be <= end_date {end_date.isoformat()}"
         )
     d0 = (
-        start_date
-        if calendar.is_trading_day(start_date)
-        else calendar.next_trading_day(start_date)
+        start_date if calendar.is_trading_day(start_date) else calendar.next_trading_day(start_date)
     )
     if d0 > end_date:
         raise ValueError(
@@ -125,7 +123,9 @@ def run_s01_experiment(
         signal_date = calendar.previous_trading_day(exec_date)
         cutoff = calendar.market_close_et(signal_date)
         universe = universe_builder.build_universe(snapshot, cutoff)
-        scores = factor_engine.compute_s01_ep(snapshot, universe, cutoff)
+        scores = factor_engine.compute_s01_ep(
+            snapshot, universe, cutoff, as_of_price_et=config.market.price_cutoff(cutoff)
+        )
         pit_signals[exec_date] = (cutoff, universe, scores)
 
     _, initial_universe, initial_scores = pit_signals[rebalance_dates[0]]
@@ -143,6 +143,7 @@ def run_s01_experiment(
             as_of_et=cutoff,
             nav=sizing_nav,
             top_n=config.strategy.top_n,
+            as_of_price_et=config.market.price_cutoff(cutoff),
         )
 
     effective_tiers = (

@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 - **前瞻与晚档两阶段采集**。`--phase forward` 验证纽约交易日与盘后窗口，`--phase late` 补抓带明确日期的 SEC 日索引和 CTA。定时工作流单独归档各阶段的原件与 manifest。
+- **SEC / CTA 公开数据样本链路**：版本化取数表单、原始缓存与来源校验、SEC PIT 财报归一、CTA 封存前场所价、覆盖 CSV 和 DuckDB 单事务入库。策略财报截点与行情封存时间独立配置。
 - **S01 质量与技术过滤对照实验**：
   - `scripts/run_experiment.py --compare-filters configs/s01_filter_comparison.yaml` 复用 PIT 与未复权账本，在同一批正 E/P 候选和成本档比较纯价值、质量过滤、技术过滤、两项均启用四组。被否决的席位保留现金。
   - 质量过滤需要与净利润同期、以美元计量的发行人级 `operating_cash_flow_ttm`。技术过滤需要完整的 20 个交易日收盘，按截点已知拆股换算后与均线比较。缺数单独标记。

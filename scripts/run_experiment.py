@@ -87,7 +87,7 @@ def _load_store(
         return store
 
     if source == "duckdb":
-        return DuckDBPitStore(data_path)
+        return DuckDBPitStore(data_path, read_only=True)
 
     raise ValueError(f"Unsupported --source: {source!r}")
 

@@ -47,10 +47,17 @@ class S01EpFactorEngine:
         snapshot: DataSnapshot,
         universe: Sequence[UniverseAuditRecord],
         as_of_et: datetime,
+        *,
+        as_of_price_et: datetime | None = None,
     ) -> tuple[FactorScoreRecord, ...]:
         """Compute S01 E/P factor scores strictly at `as_of_et`."""
         cutoff = _ensure_ny_aware(as_of_et, "as_of_et")
         as_of_date = cutoff.date()
+        price_cutoff = (
+            _ensure_ny_aware(as_of_price_et, "as_of_price_et") if as_of_price_et else cutoff
+        )
+        if price_cutoff.date() != as_of_date:
+            raise ValueError("Price and signal cutoffs must be in the same session.")
 
         passed = sorted(
             (u for u in universe if u.status == "passed"),
@@ -76,11 +83,11 @@ class S01EpFactorEngine:
             security_ids=security_ids,
             start_date=as_of_date,
             end_date=as_of_date,
-            as_of_et=cutoff,
+            as_of_et=price_cutoff,
         )
         bar_by_sec: dict[str, DailyBarRaw] = {}
         for bar in bars:
-            if bar.trade_date == as_of_date and bar.available_at <= cutoff:
+            if bar.trade_date == as_of_date and bar.available_at <= price_cutoff:
                 prev = bar_by_sec.get(bar.security_id)
                 if prev is None or (bar.available_at, bar.source_id) > (
                     prev.available_at,

@@ -50,6 +50,21 @@ Stage 4 五日验收按交易日核对各源实际接收时间、原件和失败
 
 ---
 
+## 公开行情样本回测
+
+[取数表单](configs/us_research_sample.yaml)维护范围、证券 CIK、上市场所、财务标签和经人工核验的企业行动。首次采集使用 `.env` 的合规 `SEC_USER_AGENT`。CTA 区间提取保留原始行及来源区间，标的无法完整括定时可将 `cta_read_mode` 改为 `full`，重试整档。
+
+```bash
+uv run python scripts/collect_research_sample.py
+uv run python scripts/run_experiment.py --config configs/s01_v01_research_sample.yaml --source duckdb --data-path data/db/us_research_sample.duckdb --start-date 2024-11-01 --end-date 2024-11-04 --compare-filters configs/s01_filter_comparison.yaml --output-json data/curated/us_research_sample_comparison.json
+```
+
+采集保存压缩原件或取证片段与 SHA-256。用 `--offline` 可从同一缓存重建或复跑入库。用 `--refresh-sec` 更新申报并归档被替换的原件。覆盖表 `data/curated/us_research_sample_coverage.csv` 显示源文件、日线和指标缺口。采集不完整时返回非零退出码，已取得的记录仍能入库供核验，下一次采集仅补缺的源文件。切换样本版本或换掉股票时使用独立的 `--db-path`，防止旧证券混入对照。
+
+样本使用 NYSE 场所汇总的未复权开收盘代理。财报在月末收盘截断，价格使用当晚 20:00 ET 封存前发布的版本。当前样本只覆盖 XOM、CVX 和指定研究窗口，企业行动由表单维护，完整历史股票池、退市与公司行动回填仍是后续工作。
+
+---
+
 ## 目录结构
 
 ```text

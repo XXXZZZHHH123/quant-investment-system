@@ -47,10 +47,17 @@ class S01TargetGenerator:
         as_of_et: datetime,
         nav: Decimal,
         top_n: int = 30,
+        *,
+        as_of_price_et: datetime | None = None,
     ) -> tuple[TargetPosition, ...]:
         """Generate target positions and frozen share quantities as of `as_of_et`."""
         cutoff = _ensure_ny_aware(as_of_et, "as_of_et")
         as_of_date = cutoff.date()
+        price_cutoff = (
+            _ensure_ny_aware(as_of_price_et, "as_of_price_et") if as_of_price_et else cutoff
+        )
+        if price_cutoff.date() != as_of_date:
+            raise ValueError("Price and signal cutoffs must be in the same session.")
         if nav < ZERO:
             raise ValueError(f"nav must be non-negative, got {nav!r}")
         if top_n <= 0:
@@ -85,11 +92,11 @@ class S01TargetGenerator:
             security_ids=sec_ids,
             start_date=as_of_date,
             end_date=as_of_date,
-            as_of_et=cutoff,
+            as_of_et=price_cutoff,
         )
         bar_by_sec: dict[str, DailyBarRaw] = {}
         for bar in bars:
-            if bar.trade_date == as_of_date and bar.available_at <= cutoff:
+            if bar.trade_date == as_of_date and bar.available_at <= price_cutoff:
                 prev = bar_by_sec.get(bar.security_id)
                 if prev is None or (bar.available_at, bar.source_id) > (
                     prev.available_at,
