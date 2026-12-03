@@ -31,7 +31,7 @@ AD_HOC_CLOSURES: dict[date, str] = {
 }
 
 
-class CalendarDayRecord(BaseModel):
+class MarketDayInfo(BaseModel):
     """Immutable calendar record matching DuckDB `calendar_market_settlement`."""
 
     model_config = ConfigDict(frozen=True)
@@ -44,6 +44,10 @@ class CalendarDayRecord(BaseModel):
     regular_close_et: time | None = None
     is_settlement_day: bool
     holiday_note: str | None = None
+
+
+class CalendarDayRecord(MarketDayInfo):
+    """Calendar record returned by the existing class-based API."""
 
 
 def _validate_market(market: str) -> None:
@@ -379,6 +383,67 @@ class USMarketCalendar:
             records.append(self.get_day_record(cursor, market=market))
             cursor += timedelta(days=1)
         return tuple(records)
+
+
+_US_CALENDAR = USMarketCalendar()
+
+
+def get_market_day(d: date, market: str = "US") -> MarketDayInfo:
+    """Return the trading and settlement details for a calendar date."""
+    return _US_CALENDAR.get_day_record(d, market)
+
+
+def is_trading_day(d: date, market: str = "US") -> bool:
+    return _US_CALENDAR.is_trading_day(d, market)
+
+
+def is_settlement_day(d: date, market: str = "US") -> bool:
+    return _US_CALENDAR.is_settlement_day(d, market)
+
+
+def next_trading_day(d: date, market: str = "US") -> date:
+    return _US_CALENDAR.next_trading_day(d, market)
+
+
+def prev_trading_day(d: date, market: str = "US") -> date:
+    return _US_CALENDAR.previous_trading_day(d, market)
+
+
+def prev_settlement_day(d: date, market: str = "US") -> date:
+    """Return the last settlement day strictly before d."""
+    _validate_market(market)
+    candidate = d - timedelta(days=1)
+    while not is_settlement_day(candidate, market):
+        candidate -= timedelta(days=1)
+    return candidate
+
+
+def month_end_trading_day(year: int, month: int, market: str = "US") -> date:
+    return _US_CALENDAR.month_end_trading_day(year, month, market)
+
+
+def get_market_close_datetime(d: date, market: str = "US") -> datetime:
+    """Return the New York session close, including early closes."""
+    return _US_CALENDAR.market_close_et(d, market)
+
+
+def compute_ex_dividend_date(
+    record_date: date,
+    t_plus_one_effective: date = date(2024, 5, 28),
+    market: str = "US",
+) -> date:
+    """Apply the QIS settlement-calendar convention for ordinary cash dividends.
+
+    Under T+1, use the record date if it is a settlement day, or roll it
+    back to the previous settlement day. Under legacy T+2, move back one
+    additional settlement day from that settlement-adjusted record date.
+    """
+    settlement_day = record_date
+    if not is_settlement_day(record_date, market):
+        settlement_day = prev_settlement_day(record_date, market)
+    if record_date < t_plus_one_effective:
+        return prev_settlement_day(settlement_day, market)
+    return settlement_day
 
 
 def populate_calendar_table(

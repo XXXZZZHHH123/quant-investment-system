@@ -13,8 +13,18 @@ from qis.calendar import (
     REGULAR_CLOSE_TIME,
     REGULAR_OPEN_TIME,
     CalendarDayRecord,
+    MarketDayInfo,
     USMarketCalendar,
+    compute_ex_dividend_date,
+    get_market_close_datetime,
+    get_market_day,
+    is_settlement_day,
+    is_trading_day,
+    month_end_trading_day,
+    next_trading_day,
     populate_calendar_table,
+    prev_settlement_day,
+    prev_trading_day,
 )
 from qis.data.contracts import MarketCalendarProtocol
 from qis.data.schema import apply_schema
@@ -272,3 +282,52 @@ def test_duckdb_populate_calendar_table_idempotent() -> None:
         assert rec.regular_close_et == EARLY_CLOSE_TIME
     finally:
         conn.close()
+
+
+def test_public_calendar_functions() -> None:
+    october_end = month_end_trading_day(2024, 10)
+    assert october_end == date(2024, 10, 31)
+    assert next_trading_day(october_end) == date(2024, 11, 1)
+    assert prev_trading_day(date(2024, 11, 1)) == october_end
+    close = get_market_close_datetime(october_end)
+    assert close == datetime(2024, 10, 31, 16, tzinfo=NY_TZ)
+    assert close.tzinfo == NY_TZ
+    assert close.utcoffset() == timedelta(hours=-4)
+
+    veterans_day = date(2024, 11, 11)
+    assert is_trading_day(veterans_day) is True
+    assert is_settlement_day(veterans_day) is False
+    assert prev_settlement_day(veterans_day) == date(2024, 11, 8)
+    assert compute_ex_dividend_date(veterans_day) == date(2024, 11, 8)
+    assert compute_ex_dividend_date(date(2024, 11, 15)) == date(2024, 11, 15)
+
+    assert is_trading_day(date(2024, 11, 28)) is False
+    black_friday = date(2024, 11, 29)
+    info = get_market_day(black_friday)
+    assert isinstance(info, MarketDayInfo)
+    assert info.is_early_close is True
+    close = get_market_close_datetime(black_friday)
+    assert close == datetime(2024, 11, 29, 13, tzinfo=NY_TZ)
+    assert close.tzinfo == NY_TZ
+    assert close.utcoffset() == timedelta(hours=-5)
+
+
+def test_public_calendar_year_and_observance_boundaries() -> None:
+    assert next_trading_day(date(2020, 12, 31)) == date(2021, 1, 4)
+    assert prev_settlement_day(date(2027, 1, 4)) == date(2026, 12, 31)
+    assert month_end_trading_day(2024, 2) == date(2024, 2, 29)
+    assert is_trading_day(date(2021, 6, 18)) is True
+    assert is_trading_day(date(2022, 6, 20)) is False
+    assert is_trading_day(date(2027, 6, 18)) is False
+    assert is_trading_day(date(2027, 7, 5)) is False
+    assert get_market_day(date(2027, 11, 26)).regular_close_et == time(13)
+    assert is_settlement_day(date(2023, 11, 10)) is True
+    assert is_settlement_day(date(2018, 11, 12)) is False
+
+
+def test_ex_dividend_date_settlement_cutover() -> None:
+    assert compute_ex_dividend_date(date(2024, 5, 28)) == date(2024, 5, 28)
+    assert compute_ex_dividend_date(date(2024, 5, 27)) == date(2024, 5, 23)
+    assert compute_ex_dividend_date(date(2024, 5, 24)) == date(2024, 5, 23)
+    assert compute_ex_dividend_date(date(2024, 11, 16)) == date(2024, 11, 15)
+    assert compute_ex_dividend_date(date(2024, 11, 15), date(2024, 11, 16)) == date(2024, 11, 14)
