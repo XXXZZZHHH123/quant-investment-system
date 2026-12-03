@@ -9,6 +9,10 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 - **前瞻与晚档两阶段采集**。`--phase forward` 验证纽约交易日与盘后窗口，`--phase late` 补抓带明确日期的 SEC 日索引和 CTA。定时工作流单独归档各阶段的原件与 manifest。
+- **S01 质量与技术过滤对照实验**：
+  - `scripts/run_experiment.py --compare-filters configs/s01_filter_comparison.yaml` 复用 PIT 与未复权账本，在同一批正 E/P 候选和成本档比较纯价值、质量过滤、技术过滤、两项均启用四组。被否决的席位保留现金。
+  - 质量过滤需要与净利润同期、以美元计量的发行人级 `operating_cash_flow_ttm`。技术过滤需要完整的 20 个交易日收盘，按截点已知拆股换算后与均线比较。缺数单独标记。
+  - `--output-json` 记录每次调仓的候选、分项依据、各组入选名单及各成本档的净值、区间收益、最大回撤和累计双边换手。
 - **T4-02 日历公共接口补齐**：导出 `MarketDayInfo` 与交易日、交收日、收盘时间及除息日纯函数，补充 T+1 切换、跨年、DST 与 2027 年观察日测试。
 - **免费前瞻采集器 → L02 DuckDB 入库适配器**：
   - 新增 `src/qis/data/adapters/us_free_raw.py`（`IngestSummary`、`ingest_free_raw_day`）：解析 `sec_company_tickers_exchange`、`nasdaq_listed`、`nasdaq_otherlisted`（含 ISO MIC 映射与 `Test Issue`/`ETF`/`NextShares` 识别）及真实 NYSE `cta_eodsum`（兼容首行时间戳横幅、优先 Consolidated、空白价严格保留 `None` 不填 0），按 SEC CIK 自动建立三层身份并从 `ingest_manifest.parquet` 精确提取 `available_at`/`ingested_at`。

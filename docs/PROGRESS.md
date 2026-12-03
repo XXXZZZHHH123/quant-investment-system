@@ -23,6 +23,7 @@
 
 ## 迭代流水
 - `2026-12-08` | `@lqy` | 拆分前瞻采集与 SEC/CTA 晚档补抓，加入纽约交易日和触发窗口检查。前瞻入库按原件散列核对实际接收记录，以接收与发布时间较晚者限制可用时点。12 月 4 日真实晚档导入后，美东 20:00 可见 0 条行情，23:30 可见 7,201 条。Stage 4 连续五日验收继续按实际证据累计。
+- `2026-12-03` | `@lqy` | 新增 S01 质量与技术过滤四组对照。用合成的现金流和行情前导窗口验证 PIT、拆股归一、否决留现金，以及同成本账本和审计输出。完整历史评估仍需补齐 PIT 基本面和行情覆盖。
 - `2026-12-03` | `@lqy` | 补齐 `T4-02` 公共纯函数接口与 T+1 切换、跨年及 2027 年观察日测试。
 - `2026-12-02` | `@xzh` | 新增免费采集器原始文件 → L02 DuckDB 入库适配器（`src/qis/data/adapters/us_free_raw.py`、`scripts/ingest_raw_to_l02.py` 与 `tests/test_us_free_adapter.py`），支持 SEC CIK 双类别股归并、真实 CTA EODSUM 横幅/空白价诚实解析与 `ingest_manifest.parquet` 时间戳对齐（55 passed）
 - `2026-12-02` | `@xzh` | 修复 `cta_eodsum` 解析器兼容 NYSE CTA 真实文件首行单列时间戳横幅（`Tue Dec 01 ... prod`），并在 `tests/test_daily_collector.py` 补充回归测试
