@@ -3,7 +3,7 @@
 > 本文档为 QIS 仓库唯一日常进度数据源（All-in-GitHub）。每次完成任务或提交 PR 前，请勾选已完成项 `[x]` 并在「迭代流水」顶部追加一行。
 
 ## 当前状态
-`最后更新：2026-12-02` | `当前阶段：Stage 4 MVP（共享数据与回测最小实现）` | `月度数据预算：$0/月` | `实盘准入策略：0/8`
+`最后更新：2026-12-03` | `当前阶段：Stage 4 MVP（共享数据与回测最小实现）` | `月度数据预算：$0/月` | `实盘准入策略：0/8`
 
 ## Stage 4 任务清单
 - [x] `T4-01` (@xzh) GitHub 私有仓库骨架、跨平台规范与 `ubuntu-latest` 单环境 CI
@@ -22,6 +22,7 @@
 - 确认阶段 4 采集器长期归档存储（先用 GitHub Actions Artifacts 90 天验收，后续按需接对象存储）与阶段 4 结项评审（决定是否解锁阶段 5 Sharadar 采购）。
 
 ## 迭代流水
+- `2026-12-03` | `@lqy` | 补齐 `T4-02` 公共纯函数接口与 T+1 切换、跨年及 2027 年观察日测试。
 - `2026-12-02` | `@xzh` | 新增免费采集器原始文件 → L02 DuckDB 入库适配器（`src/qis/data/adapters/us_free_raw.py`、`scripts/ingest_raw_to_l02.py` 与 `tests/test_us_free_adapter.py`），支持 SEC CIK 双类别股归并、真实 CTA EODSUM 横幅/空白价诚实解析与 `ingest_manifest.parquet` 时间戳对齐（55 passed）
 - `2026-12-02` | `@xzh` | 修复 `cta_eodsum` 解析器兼容 NYSE CTA 真实文件首行单列时间戳横幅（`Tue Dec 01 ... prod`），并在 `tests/test_daily_collector.py` 补充回归测试
 - `2026-12-02` | `@xzh` | 完成 `T4-07` 端到端实验管道与压测：`UnadjustedLedgerEngine.run_multi_period`、`src/qis/backtest/runner.py`、`scripts/run_experiment.py` 跨平台 CLI 与 `tests/test_stress_e2e.py`（80 发行人 3 个月 V00/V01 4 档成本压测 + Parquet 逐位一致重放，49 passed）
