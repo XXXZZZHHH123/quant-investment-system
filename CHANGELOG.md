@@ -4,10 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Fixed
+- **对齐 S01 V01 选股口径**。只选正 E/P，分数相同时按稳定发行人 ID 排序。
 - **修复采集重跑与入库时点**。解析失败的缓存触发重新抓取。前瞻入库按同源同日的原件 SHA-256 绑定实际接收记录，采用接收与源发布时间较晚者，并拒绝覆盖同键异版本。
 - **修复 CTA EODSUM 真实文件首行时间戳横幅解析失败**：`src/qis/data/collector/parsers.py` 的 `_parse_cta_csv` 现支持跳过 NYSE CTA EODSUM 文件首行单列时间戳横幅（并将其记入 `notes` 审计字段），同步在 `tests/test_daily_collector.py` 增加回归测试。
 
 ### Added
+- **V00 月末输入覆盖检查**。只读核对当前 L02 库可见的股份类别、封存前收盘价和收盘时已知的逐类股本，单独报告正式基准仍需的证据。
+- **S01 实验凭证与复跑校验**。`--evidence-json` 绑定输入和报告的 SHA-256，`--verify-evidence` 独立重算并验证原件。
 - **前瞻与晚档两阶段采集**。`--phase forward` 验证纽约交易日与盘后窗口，`--phase late` 补抓带明确日期的 SEC 日索引和 CTA。定时工作流单独归档各阶段的原件与 manifest。
 - **SEC / CTA 公开数据样本链路**：版本化取数表单、原始缓存与来源校验、SEC PIT 财报归一、CTA 封存前场所价、覆盖 CSV 和 DuckDB 单事务入库。策略财报截点与行情封存时间独立配置。
 - **S01 质量与技术过滤对照实验**：

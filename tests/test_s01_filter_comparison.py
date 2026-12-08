@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -154,3 +155,51 @@ def test_compare_filters_cli_is_pit_and_audits_independent_vetoes(tmp_path: Path
     assert at_10_bps["value_technical"]["trade_fills"] == 1
     assert at_10_bps["value_quality_technical"]["trade_fills"] == 0
     assert Decimal(at_10_bps["value_quality_technical"]["final_nav"]) == 1
+
+
+def test_experiment_evidence_verifies_the_recomputed_report(tmp_path: Path) -> None:
+    db_path = tmp_path / "comparison.duckdb"
+    _build_comparison_fixture(db_path)
+    output_path = tmp_path / "comparison.json"
+    evidence_path = tmp_path / "evidence.json"
+    command = [
+        sys.executable,
+        str(ROOT / "scripts" / "run_experiment.py"),
+        "--source",
+        "duckdb",
+        "--data-path",
+        str(db_path),
+        "--compare-filters",
+        str(ROOT / "configs" / "s01_filter_comparison.yaml"),
+        "--output-json",
+        str(output_path),
+    ]
+
+    subprocess.run([*command, "--evidence-json", str(evidence_path)], cwd=ROOT, check=True)
+    saved_report = output_path.read_bytes()
+    saved_evidence = evidence_path.read_bytes()
+    evidence = json.loads(saved_evidence)
+    assert evidence["source_sha256"] == {
+        "database": hashlib.sha256(db_path.read_bytes()).hexdigest()
+    }
+    assert evidence["report_sha256"] == hashlib.sha256(saved_report).hexdigest()
+    assert str(tmp_path) not in saved_evidence.decode("utf-8")
+
+    verify = [*command, "--verify-evidence", str(evidence_path)]
+    subprocess.run(verify, cwd=ROOT, check=True)
+    assert output_path.read_bytes() == saved_report
+    assert evidence_path.read_bytes() == saved_evidence
+
+    # A saved report can match its receipt and still disagree with the actual run.
+    altered_payload = json.loads(saved_report)
+    altered_payload["variants"]["value"]["10"]["final_nav"] = "9"
+    altered_report = json.dumps(altered_payload).encode("utf-8")
+    evidence["report_sha256"] = hashlib.sha256(altered_report).hexdigest()
+    output_path.write_bytes(altered_report)
+    altered_evidence = json.dumps(evidence).encode("utf-8")
+    evidence_path.write_bytes(altered_evidence)
+    completed = subprocess.run(verify, cwd=ROOT, capture_output=True, text=True, check=False)
+    assert completed.returncode != 0
+    assert "Recomputed report does not match" in completed.stderr
+    assert output_path.read_bytes() == altered_report
+    assert evidence_path.read_bytes() == altered_evidence

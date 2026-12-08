@@ -73,11 +73,16 @@ class S01TargetGenerator:
                 for s in factor_scores
                 if s.status == "valid"
                 and s.value is not None
+                and s.value > ZERO
                 and (not universe or s.security_id in passed_ids)
             ]
             ranked = sorted(
                 eligible_scores,
-                key=lambda s: (-(s.value if s.value is not None else ZERO), s.security_id),
+                key=lambda s: (
+                    -(s.value if s.value is not None else ZERO),
+                    s.issuer_id,
+                    s.security_id,
+                ),
             )
             selected_pairs = [(s.issuer_id, s.security_id) for s in ranked[:top_n]]
         else:

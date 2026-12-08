@@ -63,6 +63,29 @@ uv run python scripts/run_experiment.py --config configs/s01_v01_research_sample
 
 样本使用 NYSE 场所汇总的未复权开收盘代理。财报在月末收盘截断，价格使用当晚 20:00 ET 封存前发布的版本。当前样本只覆盖 XOM、CVX 和指定研究窗口，企业行动由表单维护，完整历史股票池、退市与公司行动回填仍是后续工作。
 
+### 记录与复核实验凭证
+
+在回测命令上加 `--evidence-json` 可以同时生成实验凭证和报告。独立复核时，保留原来的数据快照、YAML 和报告，以相同参数改用 `--verify-evidence`。复核会核对输入与已保存报告，再重新计算并比对结果。凭证和样本输出放在 Git 忽略的 `data/curated/`。
+
+```bash
+uv run python scripts/run_experiment.py --config configs/s01_v01_research_sample.yaml --source duckdb --data-path data/db/us_research_sample.duckdb --start-date 2024-11-01 --end-date 2024-11-04 --compare-filters configs/s01_filter_comparison.yaml --output-json data/curated/us_research_sample_audit_report.json --evidence-json data/curated/us_research_sample_evidence.json
+uv run python scripts/run_experiment.py --config configs/s01_v01_research_sample.yaml --source duckdb --data-path data/db/us_research_sample.duckdb --start-date 2024-11-01 --end-date 2024-11-04 --compare-filters configs/s01_filter_comparison.yaml --output-json data/curated/us_research_sample_audit_report.json --verify-evidence data/curated/us_research_sample_evidence.json
+```
+
+这份样本用于验收时点、过滤、留现金和费用行为。策略收益研究另按预登记的历史母池、匹配基准和隔离样本执行。
+
+基线 V01 按正 E/P 排序，并列时按稳定发行人 ID 排序。`configs/s01_v00_benchmark.yaml` 对应现有等权工程对照。正式 V00 需要用经核验的历史母池及逐股份类别市值重建发行人总市值，再按总市值加权。
+
+### 检查正式 V00 的月末数据覆盖
+
+检查会读取月末时点下可见的普通股份类别，并分别核对封存前未复权收盘价和与该类别关联、到收盘时可用且未过期的股数。以已有 XOM/CVX 数据库为例。
+
+```bash
+uv run python scripts/check_v00_inputs.py --config configs/s01_v01_research_sample.yaml --data-path data/db/us_research_sample.duckdb --trade-date 2024-10-31 --output-json data/curated/v00_input_coverage_20241031.json
+```
+
+报告的分母是库内可见范围。即使这个范围内输入齐全，正式 V00 仍需独立核验历史母池、全部股份类别、股份调整与成交口径。工具只列输入证据和缺口。
+
 ---
 
 ## 目录结构
