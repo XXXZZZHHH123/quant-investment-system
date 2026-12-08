@@ -4,9 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Fixed
+- **修复采集重跑与入库时点**。解析失败的缓存触发重新抓取。前瞻入库按同源同日的原件 SHA-256 绑定实际接收记录，采用接收与源发布时间较晚者，并拒绝覆盖同键异版本。
 - **修复 CTA EODSUM 真实文件首行时间戳横幅解析失败**：`src/qis/data/collector/parsers.py` 的 `_parse_cta_csv` 现支持跳过 NYSE CTA EODSUM 文件首行单列时间戳横幅（并将其记入 `notes` 审计字段），同步在 `tests/test_daily_collector.py` 增加回归测试。
 
 ### Added
+- **前瞻与晚档两阶段采集**。`--phase forward` 验证纽约交易日与盘后窗口，`--phase late` 补抓带明确日期的 SEC 日索引和 CTA。定时工作流单独归档各阶段的原件与 manifest。
 - **T4-02 日历公共接口补齐**：导出 `MarketDayInfo` 与交易日、交收日、收盘时间及除息日纯函数，补充 T+1 切换、跨年、DST 与 2027 年观察日测试。
 - **免费前瞻采集器 → L02 DuckDB 入库适配器**：
   - 新增 `src/qis/data/adapters/us_free_raw.py`（`IngestSummary`、`ingest_free_raw_day`）：解析 `sec_company_tickers_exchange`、`nasdaq_listed`、`nasdaq_otherlisted`（含 ISO MIC 映射与 `Test Issue`/`ETF`/`NextShares` 识别）及真实 NYSE `cta_eodsum`（兼容首行时间戳横幅、优先 Consolidated、空白价严格保留 `None` 不填 0），按 SEC CIK 自动建立三层身份并从 `ingest_manifest.parquet` 精确提取 `available_at`/`ingested_at`。

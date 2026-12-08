@@ -3,7 +3,7 @@
 > 本文档为 QIS 仓库唯一日常进度数据源（All-in-GitHub）。每次完成任务或提交 PR 前，请勾选已完成项 `[x]` 并在「迭代流水」顶部追加一行。
 
 ## 当前状态
-`最后更新：2026-12-03` | `当前阶段：Stage 4 MVP（共享数据与回测最小实现）` | `月度数据预算：$0/月` | `实盘准入策略：0/8`
+`最后更新：2026-12-08` | `当前阶段：Stage 4 MVP（共享数据与回测最小实现）` | `月度数据预算：$0/月` | `实盘准入策略：0/8`
 
 ## Stage 4 任务清单
 - [x] `T4-01` (@xzh) GitHub 私有仓库骨架、跨平台规范与 `ubuntu-latest` 单环境 CI
@@ -16,12 +16,13 @@
 - [x] `T4-07` (@xzh) 端到端实验 CLI、多月调仓与 80 股 3 个月受限样本压测套件（待完成前瞻采集器 5 日运行验收与阶段 4 结项评审）
 
 ## 待确认 / 外部事项
-- GitHub Secrets 配置 `SEC_USER_AGENT` 并触发 `collect_daily.yml`，累计前瞻采集器连续 5 个交易日稳定运行记录；
+- 累计 `collect_daily.yml` 连续 5 个交易日的稳定运行记录。逐源核对前瞻窗口、迟到原件和次日复核，手动补抓记录单列；
 - `lqy` 加入仓库并跑通 WSL 原生目录 `uv sync && uv run pytest`；
 - 两人各自本地 `.env` 配置合规 `SEC_USER_AGENT`；
 - 确认阶段 4 采集器长期归档存储（先用 GitHub Actions Artifacts 90 天验收，后续按需接对象存储）与阶段 4 结项评审（决定是否解锁阶段 5 Sharadar 采购）。
 
 ## 迭代流水
+- `2026-12-08` | `@lqy` | 拆分前瞻采集与 SEC/CTA 晚档补抓，加入纽约交易日和触发窗口检查。前瞻入库按原件散列核对实际接收记录，以接收与发布时间较晚者限制可用时点。12 月 4 日真实晚档导入后，美东 20:00 可见 0 条行情，23:30 可见 7,201 条。Stage 4 连续五日验收继续按实际证据累计。
 - `2026-12-03` | `@lqy` | 补齐 `T4-02` 公共纯函数接口与 T+1 切换、跨年及 2027 年观察日测试。
 - `2026-12-02` | `@xzh` | 新增免费采集器原始文件 → L02 DuckDB 入库适配器（`src/qis/data/adapters/us_free_raw.py`、`scripts/ingest_raw_to_l02.py` 与 `tests/test_us_free_adapter.py`），支持 SEC CIK 双类别股归并、真实 CTA EODSUM 横幅/空白价诚实解析与 `ingest_manifest.parquet` 时间戳对齐（55 passed）
 - `2026-12-02` | `@xzh` | 修复 `cta_eodsum` 解析器兼容 NYSE CTA 真实文件首行单列时间戳横幅（`Tue Dec 01 ... prod`），并在 `tests/test_daily_collector.py` 补充回归测试

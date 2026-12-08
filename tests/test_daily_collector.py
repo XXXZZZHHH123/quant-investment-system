@@ -127,7 +127,7 @@ def _make_happy_transport(
 
 def test_config_loads_and_renders_urls() -> None:
     config = load_collector_config(CONFIG_PATH)
-    assert config.config_version == "collector_us_free_v0.2"
+    assert config.config_version == "collector_us_free_v0.3"
     assert config.collector.timezone == "America/New_York"
     enabled = config.enabled_sources()
     assert len(enabled) == 6
@@ -381,6 +381,31 @@ def test_http_error_empty_payload_parse_error_and_retry(tmp_path: Path) -> None:
     assert by_source["finra_cnms_shvol"].row_count == 2
     assert attempts_finra == 2
     assert any(delay > 0 for delay in sleep_calls)
+
+
+def test_rerun_refetches_an_invalid_cached_payload(tmp_path: Path) -> None:
+    config = load_collector_config(CONFIG_PATH)
+    payloads = iter([b"<html>temporary error</html>", SAMPLE_CTA_EODSUM])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=next(payloads), request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        collector = DailyCollector(
+            config=config,
+            base_dir=tmp_path,
+            http_client=client,
+            clock=lambda: datetime(2024, 11, 1, 23, 15, tzinfo=UTC),
+            sleep_fn=lambda _: None,
+        )
+        trade_date = date(2024, 11, 1)
+        failed = collector.run(trade_date, selected_sources={"cta_eodsum"}, run_id="first")
+        recovered = collector.run(trade_date, selected_sources={"cta_eodsum"}, run_id="retry")
+
+    assert failed.records[0].validation_status is ValidationStatus.PARSE_ERROR
+    assert recovered.records[0].validation_status is ValidationStatus.OK
+    assert recovered.records[0].row_count == 2
+    assert read_manifest(recovered.manifest_path).num_rows == 2
 
 
 def test_load_dotenv_file_and_cli_dry_run(tmp_path: Path) -> None:

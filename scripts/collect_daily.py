@@ -4,11 +4,18 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from qis.data.collector import DailyCollector, load_collector_config, load_dotenv_file
+from qis.calendar import REGULAR_OPEN_TIME, USMarketCalendar
+from qis.data.collector import (
+    CollectorSettings,
+    DailyCollector,
+    load_collector_config,
+    load_dotenv_file,
+)
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -31,7 +38,17 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--trade-date",
         type=date.fromisoformat,
         default=None,
-        help="Target trade date in YYYY-MM-DD (defaults to today in America/New_York).",
+        help="Target date in YYYY-MM-DD. See --phase for the date default.",
+    )
+    parser.add_argument(
+        "--phase",
+        choices=("manual", "forward", "late"),
+        default="manual",
+        help=(
+            "Manual uses today's New York date without a window check. Forward runs in today's "
+            "configured window. Late fetches only dated sources after the target cutoff and "
+            "uses the prior calendar date before regular market open."
+        ),
     )
     parser.add_argument(
         "--sources",
@@ -64,6 +81,36 @@ def _build_env(env_file: Path) -> dict[str, str]:
     return merged
 
 
+def _resolve_collection_date(
+    phase: str, trade_date: date | None, now_et: datetime, settings: CollectorSettings
+) -> tuple[date, bool]:
+    """Resolve the requested date and whether to collect on that date."""
+    today = now_et.date()
+    local_time = now_et.time()
+    if trade_date is None and phase == "late" and local_time < REGULAR_OPEN_TIME:
+        # The late job can start after midnight in New York if Actions is delayed.
+        trade_date = today - timedelta(days=1)
+    target = today if trade_date is None else trade_date
+    if phase == "manual":
+        return target, True
+    if phase == "forward" and target != today:
+        raise ValueError(f"Forward collection must target today's New York date ({today}).")
+    if not USMarketCalendar().is_trading_day(target, market=settings.region):
+        return target, False
+    if phase == "forward":
+        if not settings.window_start_et <= local_time <= settings.window_end_et:
+            raise ValueError(
+                f"Forward window missed for {target}. Current time is {now_et.isoformat()}. "
+                f"Window: {settings.window_start_et} to {settings.window_end_et} ET."
+            )
+    elif now_et <= datetime.combine(target, settings.cutoff_time_et, tzinfo=now_et.tzinfo):
+        raise ValueError(
+            f"Late collection requires the cutoff to have passed for {target}. "
+            "Pass --trade-date to recover a specific earlier session."
+        )
+    return target, True
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     config = load_collector_config(args.config)
@@ -72,25 +119,45 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.sources:
         selected = {item.strip() for item in args.sources.split(",") if item.strip()}
 
-    env = _build_env(args.env_file)
-    collector = DailyCollector(config=config, base_dir=base_dir, env=env)
-    effective_date = collector.default_trade_date() if args.trade_date is None else args.trade_date
+    now_et = datetime.now(config.collector.zone_info())
+    try:
+        effective_date, is_collection_day = _resolve_collection_date(
+            args.phase, args.trade_date, now_et, config.collector
+        )
+    except ValueError as error:
+        print(f"[collect_daily] phase={args.phase} {error}", file=sys.stderr)
+        return 1
+
+    if not is_collection_day:
+        print(
+            f"[collect_daily] phase={args.phase} trade_date={effective_date.isoformat()} "
+            "status=skipped_non_trading_day"
+        )
+        return 0
+
+    if args.phase == "late":
+        late_sources = {key: src for key, src in config.sources.items() if src.late_backfill}
+        config = config.model_copy(update={"sources": late_sources})
+    sources = config.enabled_sources(selected=selected)
+    if args.phase != "manual" and not sources:
+        print(f"[collect_daily] phase={args.phase} No eligible sources selected.", file=sys.stderr)
+        return 1
 
     if args.dry_run:
         print(
             f"[collect_daily] dry-run | config={config.config_version} "
-            f"| trade_date={effective_date.isoformat()}"
+            f"| phase={args.phase} | trade_date={effective_date.isoformat()}"
         )
-        for source in config.enabled_sources(selected=selected):
+        for source in sources:
             url = source.render_url(effective_date)
-            raw_path = (
-                config.collector.storage.raw_source_dir(base_dir, source.source_id, effective_date)
-                / source.render_filename(effective_date)
-            )
+            raw_path = config.collector.storage.raw_source_dir(
+                base_dir, source.source_id, effective_date
+            ) / source.render_filename(effective_date)
             print(f"  - {source.source_id}: {url} -> {raw_path}")
         print(f"  manifest: {config.collector.storage.manifest_path(base_dir)}")
         return 0
 
+    collector = DailyCollector(config=config, base_dir=base_dir, env=_build_env(args.env_file))
     summary = collector.run(
         trade_date=effective_date,
         selected_sources=selected,
@@ -98,8 +165,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
 
     print(
-        f"[collect_daily] run_id={summary.run_id} "
+        f"[collect_daily] phase={args.phase} run_id={summary.run_id} "
         f"trade_date={summary.trade_date.isoformat()} "
+        f"started_at_et={now_et.isoformat()} "
         f"manifest={summary.manifest_path}"
     )
     for rec in summary.records:
