@@ -1,8 +1,8 @@
-# US Free-Tier Forward Daily Data Collector Configuration (v0.2)
+# US Free-Tier Forward Daily Data Collector Configuration (v0.3)
 # Track 1 of Route 1 (Zero-Subscription Forward Collector, §6.14).
 # All timestamps are persisted in UTC and evaluated against America/New_York cutoffs.
 
-config_version: "collector_us_free_v0.2"
+config_version: "collector_us_free_v0.3"
 
 collector:
   region: "US"
@@ -50,7 +50,8 @@ sources:
     parser: "sec_master_idx"
     user_agent_env: "SEC_USER_AGENT"
     rate_limit_rps: 8.0
-    check_cutoff: false
+    check_cutoff: true
+    late_backfill: true
 
   sec_company_tickers_exchange:
     enabled: true
@@ -82,3 +83,4 @@ sources:
     parser: "cta_csv"
     rate_limit_rps: 1.0
     check_cutoff: true
+    late_backfill: true

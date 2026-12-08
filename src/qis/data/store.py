@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
 from types import TracebackType
@@ -77,6 +78,18 @@ class DuckDBPitStore:
     def conn(self) -> duckdb.DuckDBPyConnection:
         """Return the underlying DuckDB connection."""
         return self._conn
+
+    @contextmanager
+    def write_transaction(self) -> Iterator[None]:
+        """Commit a batch together, rolling back all of it on failure."""
+        self._conn.execute("BEGIN TRANSACTION")
+        try:
+            yield
+        except BaseException:
+            self._conn.execute("ROLLBACK")
+            raise
+        else:
+            self._conn.execute("COMMIT")
 
     def _executemany_upsert(self, sql: str, rows: list[tuple[Any, ...]]) -> int:
         if not rows:

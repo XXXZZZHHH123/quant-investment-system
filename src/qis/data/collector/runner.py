@@ -185,22 +185,22 @@ class DailyCollector:
         if not force and raw_path.exists() and raw_path.stat().st_size > 0:
             existing_bytes = raw_path.read_bytes()
             parse_result = validate_and_count_rows(source.parser, existing_bytes)
-            ingested_at_utc = self._now_utc()
-            return ManifestRecord(
-                run_id=run_id,
-                source_id=source.source_id,
-                trade_date=trade_date,
-                url=url,
-                http_status=None,
-                http_last_modified=None,
-                ingested_at_utc=ingested_at_utc,
-                byte_size=len(existing_bytes),
-                sha256=compute_sha256(existing_bytes),
-                row_count=parse_result.row_count,
-                validation_status=ValidationStatus.SKIPPED_EXISTING,
-                raw_path=relative_raw_path,
-                notes="raw artifact already exists; skipped network fetch (idempotent rerun)",
-            )
+            if parse_result.ok:
+                return ManifestRecord(
+                    run_id=run_id,
+                    source_id=source.source_id,
+                    trade_date=trade_date,
+                    url=url,
+                    http_status=None,
+                    http_last_modified=None,
+                    ingested_at_utc=self._now_utc(),
+                    byte_size=len(existing_bytes),
+                    sha256=compute_sha256(existing_bytes),
+                    row_count=parse_result.row_count,
+                    validation_status=ValidationStatus.SKIPPED_EXISTING,
+                    raw_path=relative_raw_path,
+                    notes="raw artifact already exists; skipped network fetch (idempotent rerun)",
+                )
 
         user_agent, cred_error = self._resolve_user_agent(source)
         if cred_error is not None:

@@ -9,10 +9,17 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from qis.calendar import NY_TZ, USMarketCalendar
 from qis.data import ALL_TABLES, DuckDBPitStore
 from qis.data.adapters import IngestSummary, ingest_free_raw_day
-from qis.data.collector import ManifestRecord, ValidationStatus, append_manifest_records
+from qis.data.collector import (
+    ManifestRecord,
+    ValidationStatus,
+    append_manifest_records,
+    compute_sha256,
+)
 from qis.universe import ThreeTierUniverseBuilder
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +37,30 @@ def _write_raw_file(
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8")
     return target
+
+
+def _manifest_fetch(
+    path: Path,
+    source_id: str,
+    ingested_at: datetime,
+    *,
+    last_modified: datetime | None = None,
+    status: ValidationStatus = ValidationStatus.OK,
+) -> ManifestRecord:
+    payload = path.read_bytes()
+    return ManifestRecord(
+        run_id="run-1",
+        source_id=source_id,
+        trade_date=TRADE_DATE,
+        url="https://example.com/fixture",
+        http_status=200,
+        http_last_modified=last_modified,
+        ingested_at_utc=ingested_at,
+        byte_size=len(payload),
+        sha256=compute_sha256(payload),
+        row_count=1,
+        validation_status=status,
+    )
 
 
 def test_dual_class_cik_dedup_and_three_tier_universe(tmp_path: Path) -> None:
@@ -285,7 +316,7 @@ def test_manifest_timestamps_and_idempotency(tmp_path: Path) -> None:
     raw_root = tmp_path / "data" / "raw"
     manifest_path = tmp_path / "data" / "curated" / "ingest_manifest.parquet"
 
-    _write_raw_file(
+    nasdaq_path = _write_raw_file(
         raw_root,
         "nasdaq_listed",
         TRADE_DATE,
@@ -300,7 +331,7 @@ def test_manifest_timestamps_and_idempotency(tmp_path: Path) -> None:
         )
         + "\n",
     )
-    _write_raw_file(
+    cta_path = _write_raw_file(
         raw_root,
         "cta_eodsum",
         TRADE_DATE,
@@ -316,37 +347,38 @@ def test_manifest_timestamps_and_idempotency(tmp_path: Path) -> None:
 
     nasdaq_mod_utc = datetime(2026, 12, 1, 22, 5, 0, tzinfo=UTC)
     nasdaq_ing_utc = datetime(2026, 12, 1, 23, 10, 0, tzinfo=UTC)
-    cta_mod_utc = datetime(2026, 12, 2, 2, 6, 35, tzinfo=UTC)  # 21:06:35 EST on Dec 1
+    cta_mod_utc = datetime(2026, 12, 2, 0, 6, 35, tzinfo=UTC)  # 19:06:35 EST on Dec 1
     cta_ing_utc = datetime(2026, 12, 2, 2, 15, 0, tzinfo=UTC)
+
+    cta_fetch = _manifest_fetch(
+        cta_path,
+        "cta_eodsum",
+        cta_ing_utc,
+        last_modified=cta_mod_utc,
+        status=ValidationStatus.NEEDS_NEXT_DAY_REVIEW,
+    )
 
     append_manifest_records(
         manifest_path,
         [
-            ManifestRecord(
-                run_id="run-1",
-                source_id="nasdaq_listed",
-                trade_date=TRADE_DATE,
-                url="https://example.com/nasdaqlisted.txt",
-                http_status=200,
-                http_last_modified=nasdaq_mod_utc,
-                ingested_at_utc=nasdaq_ing_utc,
-                byte_size=100,
-                sha256="abc",
-                row_count=1,
-                validation_status=ValidationStatus.OK,
+            _manifest_fetch(
+                nasdaq_path, "nasdaq_listed", nasdaq_ing_utc, last_modified=nasdaq_mod_utc
             ),
-            ManifestRecord(
-                run_id="run-1",
-                source_id="cta_eodsum",
-                trade_date=TRADE_DATE,
-                url="https://example.com/CTA.Summary.EODSUM.20261201.csv",
-                http_status=200,
-                http_last_modified=cta_mod_utc,
-                ingested_at_utc=cta_ing_utc,
-                byte_size=200,
-                sha256="def",
-                row_count=1,
-                validation_status=ValidationStatus.OK,
+            cta_fetch.model_copy(
+                update={
+                    "run_id": "early-unmatched",
+                    "ingested_at_utc": datetime(2026, 12, 2, 0, 25, tzinfo=UTC),
+                    "sha256": "0" * 64,
+                    "validation_status": ValidationStatus.OK,
+                }
+            ),
+            cta_fetch,
+            cta_fetch.model_copy(
+                update={
+                    "run_id": "late-identical",
+                    "ingested_at_utc": datetime(2026, 12, 2, 3, 0, tzinfo=UTC),
+                    "validation_status": ValidationStatus.OK,
+                }
             ),
         ],
     )
@@ -361,7 +393,7 @@ def test_manifest_timestamps_and_idempotency(tmp_path: Path) -> None:
         )
         assert s1 == s2
 
-        # Verify PIT visibility respects CTA available_at (21:06:35 EST)
+        # The header predates the cutoff. The matching payload was only fetched at 21:15 ET.
         before_cta = datetime(2026, 12, 1, 20, 0, 0, tzinfo=NY_TZ)
         snap_before = store.snapshot(as_of_et=before_cta)
         assert len(snap_before.get_active_listings(before_cta)) == 1
@@ -374,13 +406,13 @@ def test_manifest_timestamps_and_idempotency(tmp_path: Path) -> None:
             == 0
         )
 
-        after_cta = datetime(2026, 12, 1, 21, 7, 0, tzinfo=NY_TZ)
+        after_cta = datetime(2026, 12, 1, 21, 15, tzinfo=NY_TZ)
         snap_after = store.snapshot(as_of_et=after_cta)
         bars_after = snap_after.get_daily_bars(
             ["SEC_SYM_AAPL_AAPL"], TRADE_DATE, TRADE_DATE, after_cta
         )
         assert len(bars_after) == 1
-        assert bars_after[0].available_at == cta_mod_utc.astimezone(NY_TZ)
+        assert bars_after[0].available_at == cta_ing_utc.astimezone(NY_TZ)
         assert bars_after[0].ingested_at == cta_ing_utc.astimezone(NY_TZ)
 
         # Idempotency: exact row counts in DuckDB
@@ -393,6 +425,132 @@ def test_manifest_timestamps_and_idempotency(tmp_path: Path) -> None:
         ):
             row = store.conn.execute(f"SELECT COUNT(*) FROM {table_name}").fetchone()
             assert row is not None and row[0] == expected_count
+
+
+@pytest.mark.parametrize(
+    "invalid_evidence",
+    [
+        {"sha256": "0" * 64},
+        {"trade_date": date(2026, 11, 30)},
+        {"source_id": "nasdaq_otherlisted"},
+        {"validation_status": ValidationStatus.SKIPPED_EXISTING, "http_status": None},
+        {"validation_status": ValidationStatus.PARSE_ERROR},
+    ],
+)
+def test_forward_ingest_rejects_artifact_without_matching_fetch(
+    tmp_path: Path, invalid_evidence: dict[str, object]
+) -> None:
+    raw_root = tmp_path / "raw"
+    manifest_path = tmp_path / "ingest_manifest.parquet"
+    path = _write_raw_file(
+        raw_root,
+        "nasdaq_listed",
+        TRADE_DATE,
+        "nasdaqlisted.txt",
+        "Symbol|Security Name\nAAPL|Apple\n",
+    )
+    fetch = _manifest_fetch(path, "nasdaq_listed", datetime(2026, 12, 1, 18, 5, tzinfo=NY_TZ))
+    append_manifest_records(manifest_path, [fetch.model_copy(update=invalid_evidence)])
+
+    with DuckDBPitStore(":memory:") as store:
+        with pytest.raises(ValueError, match="No successful manifest fetch matches nasdaq_listed"):
+            ingest_free_raw_day(store, raw_root, TRADE_DATE, manifest_path=manifest_path)
+        assert store.conn.execute("SELECT COUNT(*) FROM dim_listing").fetchone() == (0,)
+
+
+@pytest.mark.parametrize("late_source", ["nasdaq_listed", "sec_company_tickers_exchange"])
+def test_forward_cta_identity_waits_for_directory_and_sec_mapping(
+    tmp_path: Path, late_source: str
+) -> None:
+    raw_root = tmp_path / "raw"
+    manifest_path = tmp_path / "ingest_manifest.parquet"
+    early = datetime(2026, 12, 1, 18, 10, tzinfo=NY_TZ)
+    late = datetime(2026, 12, 1, 22, 5, tzinfo=NY_TZ)
+    cutoff = datetime(2026, 12, 1, 20, 0, tzinfo=NY_TZ)
+    fetches: list[ManifestRecord] = []
+    for source_id, filename, content in (
+        ("nasdaq_listed", "nasdaqlisted.txt", "Symbol|Security Name\nAAPL|Apple\n"),
+        (
+            "sec_company_tickers_exchange",
+            "company_tickers_exchange.json",
+            '{"data": [[320193, "Apple Inc.", "AAPL", "Nasdaq"]]}',
+        ),
+        (
+            "cta_eodsum",
+            "CTA.Summary.EODSUM.20261201.csv",
+            "msgType,symbol,closePrice\nConsolidatedEODSummary,AAPL,226.10\n",
+        ),
+    ):
+        path = _write_raw_file(raw_root, source_id, TRADE_DATE, filename, content)
+        last_modified = late if source_id == late_source else None
+        fetches.append(_manifest_fetch(path, source_id, early, last_modified=last_modified))
+    append_manifest_records(manifest_path, fetches)
+
+    with DuckDBPitStore(":memory:") as store:
+        ingest_free_raw_day(store, raw_root, TRADE_DATE, manifest_path=manifest_path)
+        security_ids = ["SEC_CIK_0000320193_AAPL"]
+        before = store.snapshot(as_of_et=cutoff)
+        assert not before.get_active_listings(cutoff)
+        assert not before.get_daily_bars(security_ids, TRADE_DATE, TRADE_DATE, cutoff)
+        after = store.snapshot(as_of_et=late)
+        assert len(after.get_active_listings(late)) == 1
+        (bar,) = after.get_daily_bars(security_ids, TRADE_DATE, TRADE_DATE, late)
+        assert bar.available_at == late
+        assert bar.ingested_at == early
+
+
+@pytest.mark.parametrize("conflicting_source", ["nasdaq_listed", "cta_eodsum"])
+def test_forward_ingest_preserves_existing_version(tmp_path: Path, conflicting_source: str) -> None:
+    raw_root = tmp_path / "raw"
+    manifest_path = tmp_path / "ingest_manifest.parquet"
+    early = datetime(2026, 12, 1, 18, 10, tzinfo=NY_TZ)
+    late = datetime(2026, 12, 1, 22, 5, tzinfo=NY_TZ)
+    directory = _write_raw_file(
+        raw_root,
+        "nasdaq_listed",
+        TRADE_DATE,
+        "nasdaqlisted.txt",
+        "Symbol|Security Name\nAAPL|Apple\n",
+    )
+    cta = _write_raw_file(
+        raw_root,
+        "cta_eodsum",
+        TRADE_DATE,
+        "CTA.Summary.EODSUM.20261201.csv",
+        "msgType,symbol,closePrice\nConsolidatedEODSummary,AAPL,226.10\n",
+    )
+    append_manifest_records(
+        manifest_path,
+        [
+            _manifest_fetch(directory, "nasdaq_listed", early),
+            _manifest_fetch(cta, "cta_eodsum", early),
+        ],
+    )
+
+    with DuckDBPitStore(":memory:") as store:
+        ingest_free_raw_day(store, raw_root, TRADE_DATE, manifest_path=manifest_path)
+
+        # A fresh manifest can prove the replacement but cannot overwrite the earlier version.
+        replacement = cta if conflicting_source == "cta_eodsum" else directory
+        if replacement == cta:
+            replacement.write_text(
+                replacement.read_text(encoding="utf-8").replace("226.10", "227.10"),
+                encoding="utf-8",
+            )
+        late_manifest = tmp_path / "later.parquet"
+        append_manifest_records(
+            late_manifest, [_manifest_fetch(replacement, conflicting_source, late)]
+        )
+        (directory if replacement == cta else cta).unlink()
+
+        with pytest.raises(ValueError, match="Forward import would replace a different record"):
+            ingest_free_raw_day(store, raw_root, TRADE_DATE, manifest_path=late_manifest)
+
+        snapshot = store.snapshot(as_of_et=late)
+        (listing,) = snapshot.get_active_listings(early)
+        (bar,) = snapshot.get_daily_bars([listing.security_id], TRADE_DATE, TRADE_DATE, early)
+        assert bar.close_raw == Decimal("226.10")
+        assert bar.available_at == early
 
 
 def test_cli_ingest_raw_to_l02_e2e_with_parquet_export(tmp_path: Path) -> None:
@@ -429,19 +587,25 @@ def test_cli_ingest_raw_to_l02_e2e_with_parquet_export(tmp_path: Path) -> None:
 
     db_path = tmp_path / "out" / "qis.duckdb"
     export_dir = tmp_path / "out" / "parquet_snapshot"
+    cmd = [
+        sys.executable,
+        str(REPO_ROOT / "scripts" / "ingest_raw_to_l02.py"),
+        "--base-dir",
+        str(tmp_path),
+        "--trade-date",
+        TRADE_DATE.isoformat(),
+        "--db-path",
+        str(db_path),
+        "--export-parquet-dir",
+        str(export_dir),
+    ]
+    forward = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8")
+    assert forward.returncode == 1
+    assert "Forward import requires ingest_manifest.parquet" in forward.stderr
+    assert not db_path.exists()
+
     proc = subprocess.run(
-        [
-            sys.executable,
-            str(REPO_ROOT / "scripts" / "ingest_raw_to_l02.py"),
-            "--base-dir",
-            str(tmp_path),
-            "--trade-date",
-            TRADE_DATE.isoformat(),
-            "--db-path",
-            str(db_path),
-            "--export-parquet-dir",
-            str(export_dir),
-        ],
+        [*cmd, "--historical"],
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
@@ -449,7 +613,7 @@ def test_cli_ingest_raw_to_l02_e2e_with_parquet_export(tmp_path: Path) -> None:
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
-    assert "[ingest_raw_to_l02]" in proc.stdout
+    assert "[ingest_raw_to_l02] mode=historical" in proc.stdout
     assert "bars=1" in proc.stdout
     assert db_path.exists()
     for table_name in ALL_TABLES:

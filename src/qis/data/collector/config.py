@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from datetime import date, time
 from pathlib import Path
-from typing import Literal
+from string import Formatter
+from typing import Literal, Self
 from zoneinfo import ZoneInfo
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 ParserType = Literal[
     "nasdaq_pipe_footer",
@@ -33,12 +34,7 @@ class StorageConfig(BaseModel):
         return base_dir / self.curated_dir / self.manifest_filename
 
     def raw_source_dir(self, base_dir: Path, source_id: str, trade_date: date) -> Path:
-        return (
-            base_dir
-            / self.raw_dir
-            / f"source={source_id}"
-            / f"date={trade_date.isoformat()}"
-        )
+        return base_dir / self.raw_dir / f"source={source_id}" / f"date={trade_date.isoformat()}"
 
 
 class CollectorSettings(BaseModel):
@@ -63,6 +59,15 @@ class CollectorSettings(BaseModel):
         ZoneInfo(value)
         return value
 
+    @model_validator(mode="after")
+    def _validate_window(self) -> Self:
+        bounds = (self.window_start_et, self.window_end_et, self.cutoff_time_et)
+        if any(bound.tzinfo is not None for bound in bounds):
+            raise ValueError("Collector window and cutoff must be local market times.")
+        if not self.window_start_et < self.window_end_et < self.cutoff_time_et:
+            raise ValueError("Collector window must start and end before the daily cutoff.")
+        return self
+
     def zone_info(self) -> ZoneInfo:
         return ZoneInfo(self.timezone)
 
@@ -81,6 +86,18 @@ class SourceConfig(BaseModel):
     user_agent_env: str | None = None
     rate_limit_rps: float = Field(default=2.0, gt=0.0)
     check_cutoff: bool = False
+    late_backfill: bool = False
+
+    @model_validator(mode="after")
+    def _validate_late_backfill(self) -> Self:
+        if self.late_backfill:
+            fields = {field for _, field, _, _ in Formatter().parse(self.url_template)}
+            full_date = fields & {"yyyymmdd", "iso_date"}
+            date_parts = {"year", "month", "day"}
+            has_full_date = bool(full_date) or date_parts.issubset(fields)
+            if not has_full_date or not self.check_cutoff:
+                raise ValueError("Late sources require a dated URL and cutoff checking.")
+        return self
 
     def render_url(self, trade_date: date) -> str:
         return self.url_template.format(**_date_template_vars(trade_date))
