@@ -17,6 +17,12 @@ from qis.data.collector import (
     load_dotenv_file,
 )
 
+SCHEDULED_FORWARD_WINDOW_MISSED = 75
+
+
+class ForwardWindowMissed(ValueError):
+    """A forward collection started outside the configured New York window."""
+
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -57,6 +63,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Optional comma-separated subset of source_id values to collect.",
     )
     parser.add_argument(
+        "--scheduled-forward",
+        action="store_true",
+        help="Return exit code 75 if a scheduled forward run starts outside the window.",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="Re-fetch and overwrite existing raw files for the trade date.",
@@ -72,7 +83,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default=Path(".env"),
         help="Optional .env file loaded for missing environment variables.",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.scheduled_forward and args.phase != "forward":
+        parser.error("--scheduled-forward requires --phase forward")
+    return args
 
 
 def _build_env(env_file: Path) -> dict[str, str]:
@@ -99,7 +113,7 @@ def _resolve_collection_date(
         return target, False
     if phase == "forward":
         if not settings.window_start_et <= local_time <= settings.window_end_et:
-            raise ValueError(
+            raise ForwardWindowMissed(
                 f"Forward window missed for {target}. Current time is {now_et.isoformat()}. "
                 f"Window: {settings.window_start_et} to {settings.window_end_et} ET."
             )
@@ -124,6 +138,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         effective_date, is_collection_day = _resolve_collection_date(
             args.phase, args.trade_date, now_et, config.collector
         )
+    except ForwardWindowMissed as error:
+        print(f"[collect_daily] phase={args.phase} {error}", file=sys.stderr)
+        return SCHEDULED_FORWARD_WINDOW_MISSED if args.scheduled_forward else 1
     except ValueError as error:
         print(f"[collect_daily] phase={args.phase} {error}", file=sys.stderr)
         return 1

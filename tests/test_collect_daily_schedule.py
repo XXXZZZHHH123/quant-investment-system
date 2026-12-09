@@ -76,6 +76,27 @@ def test_forward_skips_holidays_and_fails_outside_the_window(
     assert notice in (captured.out if status == 0 else captured.err)
 
 
+def test_scheduled_forward_distinguishes_window_miss_from_other_errors(
+    cli: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def unexpected_collector(*args: object, **kwargs: object) -> None:
+        pytest.fail("An out-of-window scheduled attempt must not start collection.")
+
+    monkeypatch.setattr(cli, "DailyCollector", unexpected_collector)
+    _set_clock(cli, monkeypatch, "2026-12-09T07:33:12Z")
+    args = ["--config", str(CONFIG), "--phase", "forward", "--scheduled-forward"]
+    assert cli.main(args) == 75
+    assert "Forward window missed" in capsys.readouterr().err
+    assert cli.main([*args, "--trade-date", "2026-12-08"]) == 1
+    assert "must target today's New York date" in capsys.readouterr().err
+
+    _set_clock(cli, monkeypatch, "2026-12-09T23:30:00Z")
+    assert cli.main([*args, "--dry-run"]) == 0
+    assert "trade_date=2026-12-09" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize(
     ("instant", "target"),
     [
