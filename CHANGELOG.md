@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Fixed
+- 定时晚档按最近已到点的 UTC 时隙定位业务日期，避免 Actions 迟到至纽约开盘后误选新交易日。
+- SEC 日索引从 2026-12-07 起请求 JSON 日档，历史日期继续使用原 `.idx`。两种格式均按原始字节留痕。
 - GitHub Actions 在纽约前瞻窗口内安排多次定时尝试。定时任务超窗时记录跳过并停止发起请求，手动采集超窗和真实采集失败继续报错。
 - **修复采集重跑与入库时点**。解析失败的缓存触发重新抓取。前瞻入库按同源同日的原件 SHA-256 绑定实际接收记录，采用接收与源发布时间较晚者，并拒绝覆盖同键异版本。
 - **修复 CTA EODSUM 真实文件首行时间戳横幅解析失败**：`src/qis/data/collector/parsers.py` 的 `_parse_cta_csv` 现支持跳过 NYSE CTA EODSUM 文件首行单列时间戳横幅（并将其记入 `notes` 审计字段），同步在 `tests/test_daily_collector.py` 增加回归测试。

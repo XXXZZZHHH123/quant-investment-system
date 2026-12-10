@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 ParserType = Literal[
     "nasdaq_pipe_footer",
     "sec_master_idx",
+    "sec_daily_index_json",
     "sec_tickers_json",
     "finra_pipe",
     "cta_csv",
@@ -72,38 +73,59 @@ class CollectorSettings(BaseModel):
         return ZoneInfo(self.timezone)
 
 
-class SourceConfig(BaseModel):
-    """Single free-tier source endpoint definition."""
+class SourceFormat(BaseModel):
+    """Endpoint, file name, and parser for a source format."""
 
     model_config = ConfigDict(frozen=True)
+
+    url_template: str = Field(min_length=1)
+    filename_template: str = Field(min_length=1)
+    parser: ParserType
+
+
+class SourceFormatChange(SourceFormat):
+    """Replacement format used from the configured trading date."""
+
+    effective_from: date
+
+
+class SourceConfig(SourceFormat):
+    """Single free-tier source endpoint definition."""
 
     enabled: bool = True
     source_id: str = Field(min_length=1)
     category: str = Field(min_length=1)
-    url_template: str = Field(min_length=1)
-    filename_template: str = Field(min_length=1)
-    parser: ParserType
     user_agent_env: str | None = None
     rate_limit_rps: float = Field(default=2.0, gt=0.0)
     check_cutoff: bool = False
     late_backfill: bool = False
+    format_change: SourceFormatChange | None = None
 
     @model_validator(mode="after")
     def _validate_late_backfill(self) -> Self:
         if self.late_backfill:
-            fields = {field for _, field, _, _ in Formatter().parse(self.url_template)}
-            full_date = fields & {"yyyymmdd", "iso_date"}
-            date_parts = {"year", "month", "day"}
-            has_full_date = bool(full_date) or date_parts.issubset(fields)
-            if not has_full_date or not self.check_cutoff:
-                raise ValueError("Late sources require a dated URL and cutoff checking.")
+            formats = (self,) if self.format_change is None else (self, self.format_change)
+            for source_format in formats:
+                fields = {field for _, field, _, _ in Formatter().parse(source_format.url_template)}
+                full_date = fields & {"yyyymmdd", "iso_date"}
+                date_parts = {"year", "month", "day"}
+                has_full_date = bool(full_date) or date_parts.issubset(fields)
+                if not has_full_date or not self.check_cutoff:
+                    raise ValueError("Late sources require a dated URL and cutoff checking.")
+        return self
+
+    def format_for(self, trade_date: date) -> SourceFormat:
+        if self.format_change is not None and trade_date >= self.format_change.effective_from:
+            return self.format_change
         return self
 
     def render_url(self, trade_date: date) -> str:
-        return self.url_template.format(**_date_template_vars(trade_date))
+        return self.format_for(trade_date).url_template.format(**_date_template_vars(trade_date))
 
     def render_filename(self, trade_date: date) -> str:
-        return self.filename_template.format(**_date_template_vars(trade_date))
+        return self.format_for(trade_date).filename_template.format(
+            **_date_template_vars(trade_date)
+        )
 
 
 class CollectorConfig(BaseModel):

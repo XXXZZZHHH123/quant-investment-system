@@ -124,6 +124,53 @@ def test_late_retains_the_trade_date_and_does_not_fetch_live_directories(
     assert f"CTA.Summary.EODSUM.{date_key}.csv" in output
 
 
+@pytest.mark.parametrize(
+    ("instant", "target"),
+    [
+        ("2026-12-09T16:46:31Z", "2026-12-08"),
+        ("2026-12-10T03:19:59Z", "2026-12-08"),
+        ("2026-12-10T03:20:00Z", "2026-12-09"),
+        ("2026-07-11T03:20:00Z", "2026-07-10"),
+        ("2026-12-13T19:00:00Z", "2026-12-11"),
+    ],
+)
+def test_scheduled_late_targets_latest_elapsed_weekday_slot(
+    cli: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    instant: str,
+    target: str,
+) -> None:
+    _set_clock(cli, monkeypatch, instant)
+    args = [
+        "--config",
+        str(CONFIG),
+        "--phase",
+        "late",
+        "--scheduled-late-utc",
+        "03:20",
+        "--dry-run",
+    ]
+    assert cli.main(args) == 0
+    output = capsys.readouterr().out
+    assert f"phase=late | trade_date={target}" in output
+    date_key = target.replace("-", "")
+    expected_index = (
+        f"index.{date_key}.json" if target >= "2026-12-07" else f"master.{date_key}.idx"
+    )
+    assert expected_index in output
+
+
+def test_scheduled_late_skips_the_target_holiday(
+    cli: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _set_clock(cli, monkeypatch, "2026-12-26T16:46:31Z")
+    assert cli.main(
+        ["--config", str(CONFIG), "--phase", "late", "--scheduled-late-utc", "03:20", "--dry-run"]
+    ) == 0
+    assert "trade_date=2026-12-25 status=skipped_non_trading_day" in capsys.readouterr().out
+
+
 def test_late_requires_the_target_cutoff_and_checks_source_configuration(
     cli: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
