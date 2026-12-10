@@ -92,6 +92,20 @@ uv run python scripts/check_v00_inputs.py --config configs/s01_v01_research_samp
 
 报告按股本观测日之后、月末收盘时已知且生效的拆并股换算股数。仅当发行人的每个可见美元普通股类别都有可用输入时，才加总这些类别的样本市值。同一生效日有多笔待核的拆股时保留缺口。正式 V00 仍需独立核验历史母池、全部股份类别、企业行动覆盖与代表股成交口径。
 
+### 核查历史 CTA 的成交额窗口
+
+离线核对指定窗口的完整 CTA 原件，校验解压后 SHA-256，并保留主上市地报文时间、同日价格、沿用前收日期和成交量。每个证券的完整窗口都需要当日价格和场所成交量。计算结果为历史 CTA 场所汇总代理。正式常规时段全市场成交额仍需保留逐笔时段、成交条件及更正证据。
+
+```bash
+uv run python scripts/check_cta_liquidity_window.py \
+  --config configs/v00_moog_cta_window.yaml \
+  --cache-dir data/raw/v00_moog_liquidity \
+  --cache-dir data/raw/us_research_sample \
+  --output-json data/curated/v00_moog_20241031_liquidity_window.json
+```
+
+仓库外的已有缓存可用其实际路径替换第二个 `--cache-dir`。按参数顺序查找 `cta/YYYY-MM-DD.gz` 和对应的 JSON 回执，其他标的的节选保留为归档缺口。
+
 ### 导入历史申报的逐类股数
 
 维护经申报封面核对的类别映射，保存 SEC 提取的 XBRL 实例及包含 URL、HTTP 状态、SHA-256 和真实接收时点的收件记录。导入按 CIK、类别上下文和观测日提取股数，冲突时停止。同一份申报的不同类别分别留存。缺少历史到达日志时，按 §4.1 使用申报日后的首个常规交易日开盘作为研究可用时点。对已有 DuckDB 以写入模式打开时，旧主键在事务内升级。原 Parquet 字段与只读查询可继续使用。

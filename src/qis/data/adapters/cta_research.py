@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
@@ -43,15 +44,23 @@ def _volume(value: str) -> int | None:
         return None
 
 
-def parse_cta_research_bars(
+@dataclass(frozen=True)
+class CTAResearchObservation:
+    bar: DailyBarRaw
+    reported_last: Decimal | None
+    previous_close_date: str | None
+    previous_close_field_present: bool
+
+
+def read_cta_research_observations(
     lines: Iterable[str],
     securities: Sequence[ResearchSecurity],
     artifact: SourceArtifact,
     trade_date: date,
     seal_et: time,
     calendar: USMarketCalendar,
-) -> tuple[DailyBarRaw, ...]:
-    """Select the last primary-venue summary actually transmitted by the seal."""
+) -> tuple[CTAResearchObservation, ...]:
+    """Select each primary-venue summary by message time and retain its close provenance."""
     reader = csv.reader(lines)
     banner = next(reader, [])
     if len(banner) != 1:
@@ -79,7 +88,7 @@ def parse_cta_research_bars(
     seal = datetime.combine(trade_date, seal_et, tzinfo=NY_TZ)
     if seal < close_et:
         raise ValueError("CTA seal must be at or after the scheduled session close.")
-    selected: dict[str, tuple[tuple[datetime, int], DailyBarRaw]] = {}
+    selected: dict[str, tuple[tuple[datetime, int], CTAResearchObservation]] = {}
     for row in reader:
         if len(row) <= last_column or row[kind] != "ParticipantEODSummary":
             continue
@@ -99,26 +108,54 @@ def parse_cta_research_bars(
         previous = selected.get(security.security_id)
         if previous is not None and previous[0] >= key:
             continue
-        close_raw = _price(row[close])
+        reported_last = _price(row[close])
+        marker = None
+        field_present = previous_close_date_col is not None and len(row) > previous_close_date_col
+        if previous_close_date_col is not None and field_present:
+            marker = row[previous_close_date_col].strip()
+        carried = cta_last_is_carried(marker)
         # A carried Last is from a previous session. Keep this version and its volume.
-        if previous_close_date_col is not None and (
-            len(row) <= previous_close_date_col or cta_last_is_carried(row[previous_close_date_col])
-        ):
-            close_raw = None
+        close_raw = (
+            reported_last
+            if not carried and (previous_close_date_col is None or field_present)
+            else None
+        )
         selected[security.security_id] = (
             key,
-            DailyBarRaw(
-                security_id=security.security_id,
-                trade_date=trade_date,
-                source_id=f"cta_research_{security.cta_participant}_{sequence}",
-                open_raw=_price(row[op]),
-                high_raw=_price(row[high]),
-                low_raw=_price(row[low]),
-                close_raw=close_raw,
-                volume_raw=_volume(row[vol]),
-                volume_scope="participant",
-                available_at=transmitted,
-                ingested_at=artifact.ingested_at,
+            CTAResearchObservation(
+                bar=DailyBarRaw(
+                    security_id=security.security_id,
+                    trade_date=trade_date,
+                    source_id=f"cta_research_{security.cta_participant}_{sequence}",
+                    open_raw=_price(row[op]),
+                    high_raw=_price(row[high]),
+                    low_raw=_price(row[low]),
+                    close_raw=close_raw,
+                    volume_raw=_volume(row[vol]),
+                    volume_scope="participant",
+                    available_at=transmitted,
+                    ingested_at=artifact.ingested_at,
+                ),
+                reported_last=reported_last,
+                previous_close_date=marker.lstrip("_") if marker and carried else None,
+                previous_close_field_present=field_present,
             ),
         )
     return tuple(selected[security_id][1] for security_id in sorted(selected))
+
+
+def parse_cta_research_bars(
+    lines: Iterable[str],
+    securities: Sequence[ResearchSecurity],
+    artifact: SourceArtifact,
+    trade_date: date,
+    seal_et: time,
+    calendar: USMarketCalendar,
+) -> tuple[DailyBarRaw, ...]:
+    """Select the last primary-venue bar by the historical message-time seal."""
+    return tuple(
+        observation.bar
+        for observation in read_cta_research_observations(
+            lines, securities, artifact, trade_date, seal_et, calendar
+        )
+    )

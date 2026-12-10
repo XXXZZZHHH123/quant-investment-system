@@ -1,0 +1,17 @@
+config_version: v00_moog_cta_window_v0.1
+end_date: 2024-10-31
+window_sessions: 20
+bar_seal_et: "20:00:00"
+securities:
+  - symbol: MOG.A
+    cik: "0000067887"
+    legal_name: Moog Inc.
+    exchange_mic: XNYS
+    cta_participant: NYSE
+    net_income_tag: NetIncomeLoss
+  - symbol: MOG.B
+    cik: "0000067887"
+    legal_name: Moog Inc.
+    exchange_mic: XNYS
+    cta_participant: NYSE
+    net_income_tag: NetIncomeLoss

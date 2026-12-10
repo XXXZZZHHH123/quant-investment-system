@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 - **修复 CTA EODSUM 真实文件首行时间戳横幅解析失败**：`src/qis/data/collector/parsers.py` 的 `_parse_cta_csv` 现支持跳过 NYSE CTA EODSUM 文件首行单列时间戳横幅（并将其记入 `notes` 审计字段），同步在 `tests/test_daily_collector.py` 增加回归测试。
 
 ### Added
+- 新增历史 CTA 场所成交额窗口核查，校验完整归档哈希并输出逐股逐日价格、沿用前收日期和输入缺口。
 - V00 预检按可见有效拆股换算逐类股数，逐源输入齐备时汇总发行人样本市值，有缺类时输出缺项。
 - 支持从原始 SEC XBRL 类别上下文导入已核验的封面股数，并用 Moog 历史文件核查时点与 V00 覆盖。
 - **V00 月末输入覆盖检查**。只读核对当前 L02 库可见的股份类别、封存前收盘价和收盘时已知的逐类股本，单独报告正式基准仍需的证据。
