@@ -6,7 +6,7 @@ import argparse
 import os
 import sys
 from collections.abc import Sequence
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
 from qis.calendar import REGULAR_OPEN_TIME, USMarketCalendar
@@ -16,6 +16,12 @@ from qis.data.collector import (
     load_collector_config,
     load_dotenv_file,
 )
+
+SCHEDULED_FORWARD_WINDOW_MISSED = 75
+
+
+class ForwardWindowMissed(ValueError):
+    """A forward collection started outside the configured New York window."""
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -57,6 +63,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Optional comma-separated subset of source_id values to collect.",
     )
     parser.add_argument(
+        "--scheduled-forward",
+        action="store_true",
+        help="Return exit code 75 if a scheduled forward run starts outside the window.",
+    )
+    parser.add_argument(
+        "--scheduled-late-utc",
+        type=time.fromisoformat,
+        help="UTC time of the weekday late trigger. Target the latest elapsed slot.",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="Re-fetch and overwrite existing raw files for the trade date.",
@@ -72,13 +88,31 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default=Path(".env"),
         help="Optional .env file loaded for missing environment variables.",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.scheduled_forward and args.phase != "forward":
+        parser.error("--scheduled-forward requires --phase forward")
+    if args.scheduled_late_utc is not None and (
+        args.phase != "late" or args.trade_date is not None
+    ):
+        parser.error("--scheduled-late-utc requires --phase late without --trade-date")
+    return args
 
 
 def _build_env(env_file: Path) -> dict[str, str]:
     merged = load_dotenv_file(env_file)
     merged.update(os.environ)
     return merged
+
+
+def _scheduled_late_trade_date(now_et: datetime, scheduled_time_utc: time) -> date:
+    """Target the most recent elapsed late slot on a New York weekday."""
+    now_utc = now_et.astimezone(UTC)
+    slot = datetime.combine(now_utc.date(), scheduled_time_utc, tzinfo=UTC)
+    if slot > now_utc:
+        slot -= timedelta(days=1)
+    trade_date = slot.astimezone(now_et.tzinfo).date()
+    # Delayed weekend invocations can still collect Friday's dated files.
+    return trade_date - timedelta(days=max(trade_date.weekday() - 4, 0))
 
 
 def _resolve_collection_date(
@@ -88,7 +122,7 @@ def _resolve_collection_date(
     today = now_et.date()
     local_time = now_et.time()
     if trade_date is None and phase == "late" and local_time < REGULAR_OPEN_TIME:
-        # The late job can start after midnight in New York if Actions is delayed.
+        # A manual late run before the open defaults to the previous date.
         trade_date = today - timedelta(days=1)
     target = today if trade_date is None else trade_date
     if phase == "manual":
@@ -99,7 +133,7 @@ def _resolve_collection_date(
         return target, False
     if phase == "forward":
         if not settings.window_start_et <= local_time <= settings.window_end_et:
-            raise ValueError(
+            raise ForwardWindowMissed(
                 f"Forward window missed for {target}. Current time is {now_et.isoformat()}. "
                 f"Window: {settings.window_start_et} to {settings.window_end_et} ET."
             )
@@ -120,10 +154,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         selected = {item.strip() for item in args.sources.split(",") if item.strip()}
 
     now_et = datetime.now(config.collector.zone_info())
+    trade_date = args.trade_date
+    if args.scheduled_late_utc is not None:
+        trade_date = _scheduled_late_trade_date(now_et, args.scheduled_late_utc)
     try:
         effective_date, is_collection_day = _resolve_collection_date(
-            args.phase, args.trade_date, now_et, config.collector
+            args.phase, trade_date, now_et, config.collector
         )
+    except ForwardWindowMissed as error:
+        print(f"[collect_daily] phase={args.phase} {error}", file=sys.stderr)
+        return SCHEDULED_FORWARD_WINDOW_MISSED if args.scheduled_forward else 1
     except ValueError as error:
         print(f"[collect_daily] phase={args.phase} {error}", file=sys.stderr)
         return 1

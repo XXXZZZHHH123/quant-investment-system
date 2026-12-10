@@ -1,9 +1,13 @@
-name: Daily Free-Tier Forward Collector
+name: Daily Free-Tier Collector
 
 on:
   schedule:
-    # Forward: 23:05 UTC Mon-Fri = 18:05 EST / 19:05 EDT.
-    - cron: "5 23 * * 1-5"
+    - cron: "5 18 * * 1-5"
+      timezone: America/New_York
+    - cron: "30 18 * * 1-5"
+      timezone: America/New_York
+    - cron: "55 18 * * 1-5"
+      timezone: America/New_York
     # Late: 03:20 UTC Tue-Sat = 22:20 EST / 23:20 EDT on the prior UTC date.
     - cron: "20 3 * * 2-6"
   workflow_dispatch:
@@ -56,10 +60,15 @@ jobs:
           COLLECTOR_FORCE: ${{ inputs.force }}
         run: |
           phase="${COLLECTOR_PHASE:-manual}"
+          late_schedule_utc=""
           if [ "$EVENT_NAME" = "schedule" ]; then
             case "$EVENT_SCHEDULE" in
-              '5 23 * * 1-5') phase=forward ;;
-              '20 3 * * 2-6') phase=late ;;
+              '5 18 * * 1-5'|'30 18 * * 1-5'|'55 18 * * 1-5') phase=forward ;;
+              '20 3 * * 2-6')
+                phase=late
+                read -r minute hour _ <<< "$EVENT_SCHEDULE"
+                printf -v late_schedule_utc '%02d:%02d' "$hour" "$minute"
+                ;;
               *)
                 echo 'Unrecognized collector schedule' >&2
                 exit 1
@@ -78,13 +87,34 @@ jobs:
           if [ -n "$COLLECTOR_TRADE_DATE" ]; then
             args+=("--trade-date" "$COLLECTOR_TRADE_DATE")
           fi
+          if [ -n "$late_schedule_utc" ]; then
+            args+=("--scheduled-late-utc" "$late_schedule_utc")
+          fi
           if [ "$COLLECTOR_FORCE" = "true" ]; then
             args+=("--force")
           fi
-          uv run python scripts/collect_daily.py "${args[@]}"
+          scheduled_forward=false
+          if [ "$EVENT_NAME" = "schedule" ] && [ "$phase" = "forward" ]; then
+            scheduled_forward=true
+            args+=("--scheduled-forward")
+          fi
+          if uv run python scripts/collect_daily.py "${args[@]}"; then
+            exit 0
+          else
+            collect_status=$?
+          fi
+          if [ "$scheduled_forward" = "true" ] && [ "$collect_status" -eq 75 ]; then
+            printf '%s\n' '::warning title=Forward collection window missed::No data was collected.'
+            printf '%s\n' '### Forward collection window missed' '' \
+              'The runner started outside the configured New York collection window. No data was collected.' \
+              >> "$GITHUB_STEP_SUMMARY"
+            printf '%s\n' 'collect_skipped=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          exit "$collect_status"
 
       - name: Upload raw snapshot and ingest_manifest artifact (90-day retention)
-        if: always()
+        if: ${{ always() && steps.collect.outputs.collect_skipped != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: qis-daily-collector-${{ steps.collect.outputs.phase }}-${{ github.run_id }}-${{ github.run_attempt }}

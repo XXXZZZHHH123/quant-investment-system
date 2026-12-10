@@ -1,8 +1,8 @@
-# US Free-Tier Forward Daily Data Collector Configuration (v0.3)
+# US Free-Tier Forward Daily Data Collector Configuration (v0.4)
 # Track 1 of Route 1 (Zero-Subscription Forward Collector, §6.14).
 # All timestamps are persisted in UTC and evaluated against America/New_York cutoffs.
 
-config_version: "collector_us_free_v0.3"
+config_version: "collector_us_free_v0.4"
 
 collector:
   region: "US"
@@ -52,6 +52,12 @@ sources:
     rate_limit_rps: 8.0
     check_cutoff: true
     late_backfill: true
+    # The SEC quarter directory lists JSON daily indexes beginning December 7, 2026.
+    format_change:
+      effective_from: "2026-12-07"
+      url_template: "https://www.sec.gov/Archives/edgar/daily-index/{year}/QTR{quarter}/index.{yyyymmdd}.json"
+      filename_template: "index.{yyyymmdd}.json"
+      parser: "sec_daily_index_json"
 
   sec_company_tickers_exchange:
     enabled: true

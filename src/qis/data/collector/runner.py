@@ -176,6 +176,7 @@ class DailyCollector:
         force: bool,
     ) -> ManifestRecord:
         url = source.render_url(trade_date)
+        parser = source.format_for(trade_date).parser
         raw_dir = self._config.collector.storage.raw_source_dir(
             self._base_dir, source.source_id, trade_date
         )
@@ -184,7 +185,7 @@ class DailyCollector:
 
         if not force and raw_path.exists() and raw_path.stat().st_size > 0:
             existing_bytes = raw_path.read_bytes()
-            parse_result = validate_and_count_rows(source.parser, existing_bytes)
+            parse_result = validate_and_count_rows(parser, existing_bytes)
             if parse_result.ok:
                 return ManifestRecord(
                     run_id=run_id,
@@ -284,7 +285,7 @@ class DailyCollector:
             )
 
         self._write_bytes_atomic(raw_path, payload)
-        parse_result = validate_and_count_rows(source.parser, payload)
+        parse_result = validate_and_count_rows(parser, payload)
         notes_parts: list[str] = []
         if parse_result.note:
             notes_parts.append(parse_result.note)
