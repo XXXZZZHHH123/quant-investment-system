@@ -3,15 +3,58 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import date
+from decimal import Decimal
+from typing import TypedDict
 
 from qis.backtest.contracts import BacktestConfig
 from qis.calendar import USMarketCalendar
-from qis.data.contracts import DailyBarRaw, ListingRecord
+from qis.data.contracts import CorporateActionRecord, DailyBarRaw, ListingRecord
 from qis.data.store import DuckDBPitStore
 from qis.factors.s01_ep import METRIC_SHARES_OUTSTANDING
 
 _PRIMARY_EXCHANGES = frozenset({"XNYS", "XASE", "XNAS"})
+
+
+class _SplitFactor(TypedDict):
+    action_id: str
+    effective_date: date
+    ratio: Decimal
+
+
+def _adjust_for_splits(
+    shares: Decimal,
+    observed_on: date,
+    trade_date: date,
+    splits: Sequence[CorporateActionRecord],
+) -> tuple[Decimal | None, list[_SplitFactor], list[str]]:
+    factors: list[_SplitFactor] = []
+    gaps: set[str] = set()
+    seen_dates: set[date] = set()
+    adjusted = shares
+    for split in splits:
+        effective = split.effective_date
+        if effective is None:
+            if any(
+                observed_on < day <= trade_date
+                for day in (split.ex_date, split.record_date, split.pay_date)
+                if day is not None
+            ):
+                gaps.add("split_effective_date_unverified")
+            continue
+        if not observed_on < effective <= trade_date:
+            continue
+        if effective in seen_dates:
+            gaps.add("ambiguous_same_day_splits")
+        seen_dates.add(effective)
+        ratio = split.ratio
+        if ratio is None or not ratio.is_finite() or ratio <= 0:
+            gaps.add("split_ratio_unverified")
+            continue
+        factors.append({"action_id": split.action_id, "effective_date": effective, "ratio": ratio})
+        adjusted *= ratio
+    return (adjusted if not gaps else None), factors, sorted(gaps)
 
 
 def check_v00_inputs(
@@ -90,8 +133,19 @@ def check_v00_inputs(
     ).fetchall()
     known_shares = {(row[0], row[1]): row[2:] for row in rows}
 
+    splits_by_security: dict[str, list[CorporateActionRecord]] = defaultdict(list)
+    if known_shares:
+        earliest_observation = min(shares[0] for shares in known_shares.values())
+        actions = snapshot.get_corporate_actions(
+            security_ids, earliest_observation, trade_date, signal_cutoff
+        )
+        for action in actions:
+            if action.action_type == "stock_split":
+                splits_by_security[action.security_id].append(action)
+
     max_age = config.factors.max_report_staleness_days
     results: list[dict[str, object]] = []
+    class_values: dict[str, list[tuple[str, Decimal | None]]] = defaultdict(list)
     complete = 0
     for issuer_id, security_id, share_class in classes:
         bar = known_bars.get(security_id)
@@ -107,21 +161,36 @@ def check_v00_inputs(
 
         key = (issuer_id, security_id)
         shares = known_shares.get(key)
+        share_gaps: list[str] = []
+        split_factors: list[_SplitFactor] = []
+        split_gaps: list[str] = []
+        adjusted_shares = None
         if shares is None:
-            reasons.append("missing_class_share_count_at_cutoff")
+            share_gaps.append("missing_class_share_count_at_cutoff")
         else:
             period_end, value, unit, _, _ = shares
             if (trade_date - period_end).days > max_age:
-                reasons.append("stale_class_share_count")
+                share_gaps.append("stale_class_share_count")
             if unit != "shares":
-                reasons.append("invalid_class_share_count_unit")
+                share_gaps.append("invalid_class_share_count_unit")
             if value is None:
-                reasons.append("empty_class_share_count")
+                share_gaps.append("empty_class_share_count")
             elif value <= 0:
-                reasons.append("nonpositive_class_share_count")
+                share_gaps.append("nonpositive_class_share_count")
+            elif not share_gaps:
+                adjusted_shares, split_factors, split_gaps = _adjust_for_splits(
+                    value, period_end, trade_date, splits_by_security[security_id]
+                )
 
+        reasons.extend(share_gaps)
         if not reasons:
             complete += 1
+        market_cap_gaps = reasons + split_gaps
+        class_cap = None
+        if not market_cap_gaps and adjusted_shares is not None:
+            assert bar is not None and bar.close_raw is not None
+            class_cap = bar.close_raw * adjusted_shares
+        class_values[issuer_id].append((security_id, class_cap))
         results.append(
             {
                 "issuer_id": issuer_id,
@@ -145,8 +214,29 @@ def check_v00_inputs(
                 ),
                 "share_accession_no": shares[4] if shares is not None else None,
                 "gaps": reasons,
+                "split_adjusted_share_count": adjusted_shares,
+                "share_split_factors": split_factors,
+                "class_market_cap_usd": class_cap,
+                "market_cap_gaps": market_cap_gaps,
             }
         )
+
+    issuers: list[dict[str, object]] = []
+    issuers_with_cap = 0
+    for issuer_id in issuer_ids:
+        valuations = class_values[issuer_id]
+        unresolved = [security_id for security_id, cap in valuations if cap is None]
+        priced = [cap for _, cap in valuations if cap is not None]
+        provisional_cap = sum(priced, Decimal(0)) if priced and not unresolved else None
+        if provisional_cap is not None:
+            issuers_with_cap += 1
+        issuers.append({
+            "issuer_id": issuer_id,
+            "visible_class_count": len(valuations),
+            "valued_class_count": len(priced),
+            "provisional_visible_market_cap_usd": provisional_cap,
+            "unresolved_class_ids": unresolved,
+        })
 
     return {
         "trade_date": trade_date,
@@ -160,6 +250,8 @@ def check_v00_inputs(
         "visible_issuer_count": len(issuer_ids),
         "visible_class_count": len(results),
         "visible_classes_with_checked_inputs": complete,
+        "issuers_with_provisional_market_cap": issuers_with_cap,
+        "market_cap_scope": "visible_usd_classes_and_recorded_splits_only",
         "visible_primary_listings_without_security_count": sum(
             len(records)
             for security_id, records in listings.items()
@@ -175,4 +267,5 @@ def check_v00_inputs(
             ],
         },
         "classes": results,
+        "issuers": issuers,
     }

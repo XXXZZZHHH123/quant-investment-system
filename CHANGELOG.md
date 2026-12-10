@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Fixed
+- CTA 汇总若明示沿用前次合格价格，历史和免费原件导入将当日收盘保留为空。
 - L02 保留同一 SEC 申报的多类别股数，旧 DuckDB 事务升级，沿用原 Parquet 字段。
 - **对齐 S01 V01 选股口径**。只选正 E/P，分数相同时按稳定发行人 ID 排序。
 - 定时晚档按最近已到点的 UTC 时隙定位业务日期，避免 Actions 迟到至纽约开盘后误选新交易日。
@@ -13,6 +14,7 @@ All notable changes to this project will be documented in this file.
 - **修复 CTA EODSUM 真实文件首行时间戳横幅解析失败**：`src/qis/data/collector/parsers.py` 的 `_parse_cta_csv` 现支持跳过 NYSE CTA EODSUM 文件首行单列时间戳横幅（并将其记入 `notes` 审计字段），同步在 `tests/test_daily_collector.py` 增加回归测试。
 
 ### Added
+- V00 预检按可见有效拆股换算逐类股数，逐源输入齐备时汇总发行人样本市值，有缺类时输出缺项。
 - 支持从原始 SEC XBRL 类别上下文导入已核验的封面股数，并用 Moog 历史文件核查时点与 V00 覆盖。
 - **V00 月末输入覆盖检查**。只读核对当前 L02 库可见的股份类别、封存前收盘价和收盘时已知的逐类股本，单独报告正式基准仍需的证据。
 - **S01 实验凭证与复跑校验**。`--evidence-json` 绑定输入和报告的 SHA-256，`--verify-evidence` 独立重算并验证原件。

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import gzip
 import json
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -12,9 +12,11 @@ from typing import Any
 from qis.backtest.comparison import run_s01_filter_comparison
 from qis.backtest.contracts import BacktestConfig
 from qis.calendar import NY_TZ, USMarketCalendar
+from qis.data.adapters.cta_research import parse_cta_research_bars
 from qis.data.adapters.research_sample import import_research_sample
 from qis.data.collector.research_sources import (
     ResearchSampleConfig,
+    ResearchSecurity,
     SourceArtifact,
     artifact_paths,
 )
@@ -146,6 +148,48 @@ def test_sample_replay_uses_early_financial_version_and_pre_seal_nyse_price(tmp_
         assert candidate.quality.value == 2400
         assert candidate.technical.status == "passed"
         assert report.variants["value_quality_technical"]["0"].final_nav == Decimal("1.025")
+
+
+def test_historical_cta_keeps_latest_summary_without_carried_close() -> None:
+    trade_date = date(2024, 10, 31)
+    class_a = ResearchSecurity(
+        symbol="MOG.A",
+        cik="0000067887",
+        legal_name="Moog Inc.",
+        exchange_mic="XNYS",
+        cta_participant="NYSE",
+        net_income_tag="NetIncomeLoss",
+    )
+    class_b = class_a.model_copy(update={"symbol": "MOG.B"})
+    artifact = SourceArtifact(
+        source="cta",
+        key=trade_date.isoformat(),
+        url="https://example.com",
+        ingested_at=FILED,
+        status="ok",
+    )
+    lines = (
+        "Thu Oct 31 21:37:01 EDT 2024 prod",
+        "Msg Cat/Type,TransTime,SeqNum,Symbol,partiId,prevClosePriceDate,"
+        "lastClosePrice,highPrice,lowPrice,openPrice,totalVolume",
+        # An earlier valid close must not replace the selected summary's missing close.
+        "ParticipantEODSummary,_17:05:00.433,_3736715,MOG.B,NYSE,_,195.91,195.91,195.91,195.91,1",
+        "ParticipantEODSummary,_18:40:00.444,_3756036,MOG.A,NYSE,_,188.60,193.15,188.37,193.15,50400",
+        "ParticipantEODSummary,_18:40:00.444,_3756046,MOG.B,NYSE,_10/25/2024,191.02,"
+        "195.91,195.91,195.91,2",
+        "ParticipantEODSummary,_20:04:00.434,_3771838,MOG.B,NYSE,,195.91,195.91,195.91,195.91,3",
+    )
+
+    bar_a, bar_b = parse_cta_research_bars(
+        lines, (class_a, class_b), artifact, trade_date, time(20), USMarketCalendar()
+    )
+
+    assert bar_a.close_raw == Decimal("188.60")
+    assert bar_b.available_at == datetime(2024, 10, 31, 18, 40, 0, 444000, tzinfo=NY_TZ)
+    assert bar_b.ingested_at == FILED
+    assert bar_b.close_raw is None
+    assert bar_b.open_raw == Decimal("195.91")
+    assert bar_b.volume_raw == 2
 
 
 def test_cta_ranges_extract_bracketed_symbol_and_skip_other_symbols() -> None:

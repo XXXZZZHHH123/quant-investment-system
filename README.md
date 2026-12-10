@@ -67,7 +67,7 @@ uv run python scripts/run_experiment.py --config configs/s01_v01_research_sample
 
 采集保存压缩原件或取证片段与 SHA-256。用 `--offline` 可从同一缓存重建或复跑入库。用 `--refresh-sec` 更新申报并归档被替换的原件。覆盖表 `data/curated/us_research_sample_coverage.csv` 显示源文件、日线和指标缺口。采集不完整时返回非零退出码，已取得的记录仍能入库供核验，下一次采集仅补缺的源文件。切换样本版本或换掉股票时使用独立的 `--db-path`，防止旧证券混入对照。
 
-样本使用 NYSE 场所汇总的未复权开收盘代理。财报在月末收盘截断，价格使用当晚 20:00 ET 封存前发布的版本。当前样本只覆盖 XOM、CVX 和指定研究窗口，企业行动由表单维护，完整历史股票池、退市与公司行动回填仍是后续工作。
+样本使用 NYSE 场所汇总的未复权开收盘代理。财报在月末收盘截断，历史价格按归档内的报文发送时刻筛选 20:00 ET 封存前的版本，并单独记录原件实际接收时点。CTA 明示前收延用时，当日收盘价保留缺失。当前样本只覆盖 XOM、CVX 和指定研究窗口，企业行动由表单维护，完整历史股票池、退市与公司行动回填仍是后续工作。 [CTA 收盘字段说明](https://www.ctaplan.com/publicdocs/ctaplan/CTS_Pillar_Output_Specification.pdf#page=50)
 
 ### 记录与复核实验凭证
 
@@ -90,7 +90,7 @@ uv run python scripts/run_experiment.py --config configs/s01_v01_research_sample
 uv run python scripts/check_v00_inputs.py --config configs/s01_v01_research_sample.yaml --data-path data/db/us_research_sample.duckdb --trade-date 2024-10-31 --output-json data/curated/v00_input_coverage_20241031.json
 ```
 
-报告的分母是库内可见范围。即使这个范围内输入齐全，正式 V00 仍需独立核验历史母池、全部股份类别、股份调整与成交口径。工具只列输入证据和缺口。
+报告按股本观测日之后、月末收盘时已知且生效的拆并股换算股数。仅当发行人的每个可见美元普通股类别都有可用输入时，才加总这些类别的样本市值。同一生效日有多笔待核的拆股时保留缺口。正式 V00 仍需独立核验历史母池、全部股份类别、企业行动覆盖与代表股成交口径。
 
 ### 导入历史申报的逐类股数
 
@@ -104,7 +104,7 @@ uv run python scripts/import_sec_class_shares.py \
   --db-path data/db/us_v00_history_moog_20241031.duckdb
 ```
 
-Moog 的同一份申报披露 2024-07-19 的 MOG.A 和 MOG.B 股数。对应 2024-10-31 的 CTA 原件晚于 20:00 ET 封存，保留作事后核对。该试验库的两类股数可用于月末覆盖核查，封存前价格仍需补证。 [SEC 申报索引](https://www.sec.gov/Archives/edgar/data/67887/000006788724000061/0000067887-24-000061-index.htm) · [NYSE CTA 归档](https://ftp.nyse.com/cts_summary_files/CTA.Summary.EODSUM.20241031.csv)
+Moog 的同一份申报披露 2024-07-19 的 MOG.A 和 MOG.B 股数。对应 2024-10-31 的 CTA 原件晚于 20:00 ET 封存。MOG.A 的当日报价留作事后核对，MOG.B 的 NYSE 和综合汇总沿用 10 月 25 日的前次价格。该试验库有两类股数，暂缺两类合格收盘价及 20 日同口径成交额。 [SEC 申报索引](https://www.sec.gov/Archives/edgar/data/67887/000006788724000061/0000067887-24-000061-index.htm) · [NYSE CTA 归档](https://ftp.nyse.com/cts_summary_files/CTA.Summary.EODSUM.20241031.csv)
 
 ---
 

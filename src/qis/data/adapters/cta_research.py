@@ -9,6 +9,7 @@ from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
 
 from qis.calendar import NY_TZ, USMarketCalendar
+from qis.data.collector.parsers import cta_last_is_carried
 from qis.data.collector.research_sources import ResearchSecurity, SourceArtifact
 from qis.data.contracts import DailyBarRaw
 
@@ -69,6 +70,9 @@ def parse_cta_research_bars(
     kind, symbol, venue, tx, seq, op, high, low, close, vol = (
         header.index(name) for name in _COLUMNS
     )
+    previous_close_date_col = (
+        header.index("prevClosePriceDate") if "prevClosePriceDate" in header else None
+    )
     last_column = max(header.index(name) for name in _COLUMNS)
     members = {(security.symbol, security.cta_participant): security for security in securities}
     close_et = calendar.market_close_et(trade_date)
@@ -95,6 +99,12 @@ def parse_cta_research_bars(
         previous = selected.get(security.security_id)
         if previous is not None and previous[0] >= key:
             continue
+        close_raw = _price(row[close])
+        # A carried Last is from a previous session. Keep this version and its volume.
+        if previous_close_date_col is not None and (
+            len(row) <= previous_close_date_col or cta_last_is_carried(row[previous_close_date_col])
+        ):
+            close_raw = None
         selected[security.security_id] = (
             key,
             DailyBarRaw(
@@ -104,7 +114,7 @@ def parse_cta_research_bars(
                 open_raw=_price(row[op]),
                 high_raw=_price(row[high]),
                 low_raw=_price(row[low]),
-                close_raw=_price(row[close]),
+                close_raw=close_raw,
                 volume_raw=_volume(row[vol]),
                 volume_scope="participant",
                 available_at=transmitted,

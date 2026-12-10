@@ -151,6 +151,13 @@ def _parse_finra_pipe(payload: bytes) -> ParseResult:
     return ParseResult(ok=True, row_count=data_rows, note=None)
 
 
+def cta_last_is_carried(previous_close_date: str | None) -> bool:
+    """Recognize the CTA EOD Summary marker for a carried last price."""
+    # The CTS Output Specification (sections 6.7 and 6.8) uses a populated
+    # previous-close date when no trade qualified to update the Last Price.
+    return bool((previous_close_date or "").strip().strip("_0"))
+
+
 def _parse_cta_csv(payload: bytes) -> ParseResult:
     text = _decode_text(payload)
     reader = csv.reader(io.StringIO(text))
