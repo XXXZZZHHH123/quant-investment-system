@@ -21,6 +21,7 @@ from qis.data.contracts import (
     SecurityRecord,
 )
 from qis.factors import S01EpFactorEngine
+from qis.factors.contracts import FactorScoreRecord
 from qis.strategies.s01_value import S01TargetGenerator
 from qis.strategies.s01_value.contracts import TargetPosition
 from qis.universe import ThreeTierUniverseBuilder
@@ -332,6 +333,50 @@ def test_factor_missing_data_unratable_and_v00_vs_v01_targets() -> None:
     )
     assert [t.security_id for t in v00_targets] == ["SEC_DUAL_A", "SEC_MISS", "SEC_ZERO"]
     assert all(t.target_weight == Decimal("0.1") for t in v00_targets)
+
+
+def test_v01_ranks_positive_ep_by_issuer_when_scores_tie() -> None:
+    cutoff = _ts(2024, 10, 31)
+    scores = tuple(
+        FactorScoreRecord(
+            as_of_et=cutoff,
+            issuer_id=issuer_id,
+            security_id=security_id,
+            factor_name="s01_ep",
+            value=Decimal(ep),
+            status="valid",
+        )
+        for issuer_id, security_id, ep in (
+            ("ISS_B", "SEC_A", "0.1"),
+            ("ISS_A", "SEC_B", "0.1"),
+            ("ISS_ZERO", "SEC_ZERO", "0"),
+            ("ISS_LOSS", "SEC_LOSS", "-0.1"),
+        )
+    )
+    with DuckDBPitStore(":memory:") as store:
+        store.upsert_daily_bars(
+            [
+                DailyBarRaw(
+                    security_id=score.security_id,
+                    trade_date=cutoff.date(),
+                    source_id="test",
+                    close_raw=Decimal("100"),
+                    available_at=cutoff,
+                    ingested_at=cutoff,
+                )
+                for score in scores
+            ]
+        )
+        snapshot = store.snapshot(cutoff)
+        generator = S01TargetGenerator()
+        first = generator.generate_targets(snapshot, (), scores, cutoff, Decimal("1000"), top_n=1)
+        all_targets = generator.generate_targets(
+            snapshot, (), scores, cutoff, Decimal("1000"), top_n=4
+        )
+
+    assert [target.security_id for target in first] == ["SEC_B"]
+    assert [target.security_id for target in all_targets] == ["SEC_B", "SEC_A"]
+    assert all(target.target_weight == Decimal("0.25") for target in all_targets)
 
 
 def test_cash_scaling_halted_buy_stock_split_and_deterministic_replay() -> None:

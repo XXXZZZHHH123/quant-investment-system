@@ -1,0 +1,8 @@
+config_version: "s01_filter_comparison_v0.1"
+
+# Require TTM operating cash flow in USD to exceed this value.
+min_operating_cash_flow_usd: 0
+
+# Price trend evaluated at the same PIT cutoff as the value signal.
+technical_lookback_trading_days: 20
+min_close_to_sma: 1

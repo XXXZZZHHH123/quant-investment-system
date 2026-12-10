@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Fixed
+- CTA 汇总若明示沿用前次合格价格，历史和免费原件导入将当日收盘保留为空。
+- L02 保留同一 SEC 申报的多类别股数，旧 DuckDB 事务升级，沿用原 Parquet 字段。
+- **对齐 S01 V01 选股口径**。只选正 E/P，分数相同时按稳定发行人 ID 排序。
 - 定时晚档按最近已到点的 UTC 时隙定位业务日期，避免 Actions 迟到至纽约开盘后误选新交易日。
 - SEC 日索引从 2026-12-07 起请求 JSON 日档，历史日期继续使用原 `.idx`。两种格式均按原始字节留痕。
 - GitHub Actions 在纽约前瞻窗口内安排多次定时尝试。定时任务超窗时记录跳过并停止发起请求，手动采集超窗和真实采集失败继续报错。
@@ -11,7 +14,17 @@ All notable changes to this project will be documented in this file.
 - **修复 CTA EODSUM 真实文件首行时间戳横幅解析失败**：`src/qis/data/collector/parsers.py` 的 `_parse_cta_csv` 现支持跳过 NYSE CTA EODSUM 文件首行单列时间戳横幅（并将其记入 `notes` 审计字段），同步在 `tests/test_daily_collector.py` 增加回归测试。
 
 ### Added
+- 新增历史 CTA 场所成交额窗口核查，校验完整归档哈希并输出逐股逐日价格、沿用前收日期和输入缺口。
+- V00 预检按可见有效拆股换算逐类股数，逐源输入齐备时汇总发行人样本市值，有缺类时输出缺项。
+- 支持从原始 SEC XBRL 类别上下文导入已核验的封面股数，并用 Moog 历史文件核查时点与 V00 覆盖。
+- **V00 月末输入覆盖检查**。只读核对当前 L02 库可见的股份类别、封存前收盘价和收盘时已知的逐类股本，单独报告正式基准仍需的证据。
+- **S01 实验凭证与复跑校验**。`--evidence-json` 绑定输入和报告的 SHA-256，`--verify-evidence` 独立重算并验证原件。
 - **前瞻与晚档两阶段采集**。`--phase forward` 验证纽约交易日与盘后窗口，`--phase late` 补抓带明确日期的 SEC 日索引和 CTA。定时工作流单独归档各阶段的原件与 manifest。
+- **SEC / CTA 公开数据样本链路**：版本化取数表单、原始缓存与来源校验、SEC PIT 财报归一、CTA 封存前场所价、覆盖 CSV 和 DuckDB 单事务入库。策略财报截点与行情封存时间独立配置。
+- **S01 质量与技术过滤对照实验**：
+  - `scripts/run_experiment.py --compare-filters configs/s01_filter_comparison.yaml` 复用 PIT 与未复权账本，在同一批正 E/P 候选和成本档比较纯价值、质量过滤、技术过滤、两项均启用四组。被否决的席位保留现金。
+  - 质量过滤需要与净利润同期、以美元计量的发行人级 `operating_cash_flow_ttm`。技术过滤需要完整的 20 个交易日收盘，按截点已知拆股换算后与均线比较。缺数单独标记。
+  - `--output-json` 记录每次调仓的候选、分项依据、各组入选名单及各成本档的净值、区间收益、最大回撤和累计双边换手。
 - **T4-02 日历公共接口补齐**：导出 `MarketDayInfo` 与交易日、交收日、收盘时间及除息日纯函数，补充 T+1 切换、跨年、DST 与 2027 年观察日测试。
 - **免费前瞻采集器 → L02 DuckDB 入库适配器**：
   - 新增 `src/qis/data/adapters/us_free_raw.py`（`IngestSummary`、`ingest_free_raw_day`）：解析 `sec_company_tickers_exchange`、`nasdaq_listed`、`nasdaq_otherlisted`（含 ISO MIC 映射与 `Test Issue`/`ETF`/`NextShares` 识别）及真实 NYSE `cta_eodsum`（兼容首行时间戳横幅、优先 Consolidated、空白价严格保留 `None` 不填 0），按 SEC CIK 自动建立三层身份并从 `ingest_manifest.parquet` 精确提取 `available_at`/`ingested_at`。

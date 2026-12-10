@@ -20,7 +20,7 @@ from qis.data.contracts import (
     ListingRecord,
     SecurityRecord,
 )
-from qis.data.schema import apply_schema
+from qis.data.schema import FUNDAMENTAL_PIT_COLUMNS, FUNDAMENTAL_SCOPE_SQL, apply_schema
 from qis.data.snapshot import DuckDBDataSnapshot
 
 ALL_TABLES: tuple[str, ...] = (
@@ -40,7 +40,8 @@ _TABLE_ORDER_BY: dict[str, str] = {
     "calendar_market_settlement": "market ASC, trade_date ASC",
     "fact_daily_bar_raw": "security_id ASC, trade_date ASC, source_id ASC, price_basis ASC",
     "fact_fundamental_pit": (
-        "issuer_id ASC, metric_name ASC, period_start ASC, period_end ASC, accession_no ASC"
+        "issuer_id ASC, metric_name ASC, period_start ASC, period_end ASC, accession_no ASC, "
+        "security_id ASC NULLS FIRST"
     ),
     "fact_corporate_action": "action_id ASC, revision_id ASC",
 }
@@ -49,15 +50,23 @@ _TABLE_ORDER_BY: dict[str, str] = {
 class DuckDBPitStore:
     """Persistent or in-memory L02 DuckDB + Parquet Point-in-Time data store."""
 
-    def __init__(self, db_path: Path | str = ":memory:") -> None:
+    def __init__(self, db_path: Path | str = ":memory:", *, read_only: bool = False) -> None:
         if str(db_path) != ":memory:":
             resolved = Path(db_path)
-            resolved.parent.mkdir(parents=True, exist_ok=True)
+            if not read_only:
+                resolved.parent.mkdir(parents=True, exist_ok=True)
             target = str(resolved)
         else:
             target = ":memory:"
-        self._conn = duckdb.connect(target)
-        apply_schema(self._conn)
+        if read_only and target == ":memory:":
+            raise ValueError("Read-only mode requires an existing DuckDB file.")
+        self._conn = duckdb.connect(target, read_only=read_only)
+        if not read_only:
+            try:
+                apply_schema(self._conn)
+            except BaseException:
+                self._conn.close()
+                raise
 
     def __enter__(self) -> DuckDBPitStore:
         return self
@@ -270,30 +279,15 @@ class DuckDBPitStore:
                 rec.available_at,
                 rec.ingested_at,
                 rec.revision_id,
+                f"security:{rec.security_id}" if rec.security_id is not None else "issuer",
             )
             for rec in records
         ]
         return self._executemany_upsert(
-            """
-            INSERT OR REPLACE INTO fact_fundamental_pit (
-                issuer_id,
-                security_id,
-                metric_name,
-                period_start,
-                period_end,
-                accession_no,
-                value_numeric,
-                unit,
-                currency,
-                fiscal_year,
-                fiscal_period,
-                filing_type,
-                filing_date,
-                accepted_at,
-                available_at,
-                ingested_at,
-                revision_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            f"""
+            INSERT OR REPLACE INTO fact_fundamental_pit
+                ({FUNDAMENTAL_PIT_COLUMNS}, security_scope_key)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             rows,
         )
@@ -367,8 +361,9 @@ class DuckDBPitStore:
             parquet_path = snapshot_dir / f"{table_name}.parquet"
             escaped_path = parquet_path.resolve().as_posix().replace("'", "''")
             order_by = _TABLE_ORDER_BY[table_name]
+            columns = FUNDAMENTAL_PIT_COLUMNS if table_name == "fact_fundamental_pit" else "*"
             self._conn.execute(
-                f"COPY (SELECT * FROM {table_name} ORDER BY {order_by}) "
+                f"COPY (SELECT {columns} FROM {table_name} ORDER BY {order_by}) "
                 f"TO '{escaped_path}' (FORMAT PARQUET)"
             )
             exported[table_name] = parquet_path
@@ -382,10 +377,21 @@ class DuckDBPitStore:
             if not parquet_path.exists():
                 continue
             path_str = parquet_path.resolve().as_posix()
-            self._conn.execute(
-                f"INSERT OR REPLACE INTO {table_name} SELECT * FROM read_parquet(?)",
-                [path_str],
-            )
+            if table_name == "fact_fundamental_pit":
+                self._conn.execute(
+                    f"""
+                    INSERT OR REPLACE INTO fact_fundamental_pit
+                        ({FUNDAMENTAL_PIT_COLUMNS}, security_scope_key)
+                    SELECT {FUNDAMENTAL_PIT_COLUMNS}, {FUNDAMENTAL_SCOPE_SQL}
+                    FROM read_parquet(?)
+                    """,
+                    [path_str],
+                )
+            else:
+                self._conn.execute(
+                    f"INSERT OR REPLACE INTO {table_name} SELECT * FROM read_parquet(?)",
+                    [path_str],
+                )
             row = self._conn.execute(
                 "SELECT COUNT(*) FROM read_parquet(?)",
                 [path_str],

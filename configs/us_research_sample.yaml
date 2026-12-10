@@ -1,0 +1,32 @@
+config_version: us_research_sample_v0.1
+start_date: 2024-10-04
+end_date: 2024-11-04
+market_bar_seal_et: "20:00:00"
+sec_user_agent_env: SEC_USER_AGENT
+timeout_seconds: 75
+cta_workers: 2
+cta_read_mode: excerpts
+
+# Restricted NYSE sample. CTA archive primary venue participant NYSE identifies NYSE.
+# The configured from date is the start of the sample, not the IPO date.
+securities:
+  - symbol: XOM
+    cik: "0000034088"
+    legal_name: Exxon Mobil Corporation
+    exchange_mic: XNYS
+    cta_participant: NYSE
+    net_income_tag: NetIncomeLoss
+    cta_offset_hint: 0.98
+    # Parent net income is used as the common-income measure for this sample.
+  - symbol: CVX
+    cik: "0000093410"
+    legal_name: Chevron Corporation
+    exchange_mic: XNYS
+    cta_participant: NYSE
+    net_income_tag: NetIncomeLoss
+    cta_offset_hint: 0.205
+
+# Manually verify events when extending the window. The November 2024 XOM and
+# CVX dividend record dates are Nov 14 and Nov 18, after this pilot window.
+# Enter verified CorporateActionRecord fields with the source in source_id.
+corporate_actions: []

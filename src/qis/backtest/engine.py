@@ -191,7 +191,7 @@ class UnadjustedLedgerEngine:
 
         for idx, trade_date in enumerate(trading_days):
             open_et = _market_open_et(calendar, trade_date)
-            close_et = calendar.market_close_et(trade_date)
+            price_cutoff = config.market.price_cutoff(calendar.market_close_et(trade_date))
 
             relevant_secs = sorted(set(state.holdings.keys()) | set(extra_relevant_secs))
             actions = self._fetch_actions(snapshot, relevant_secs, trade_date, open_et)
@@ -216,7 +216,7 @@ class UnadjustedLedgerEngine:
                         targets=targets,
                         trade_date=trade_date,
                         open_et=open_et,
-                        close_et=close_et,
+                        price_cutoff=price_cutoff,
                         cost_bps=effective_cost_bps,
                         slippage_bps=slippage_bps,
                     )
@@ -227,7 +227,7 @@ class UnadjustedLedgerEngine:
                 snapshot=snapshot,
                 state=state,
                 trade_date=trade_date,
-                close_et=close_et,
+                price_cutoff=price_cutoff,
                 initial_cash=initial_cash,
                 is_final_day=is_final_day,
             )
@@ -399,7 +399,7 @@ class UnadjustedLedgerEngine:
         targets: Sequence[TargetPosition],
         trade_date: date,
         open_et: datetime,
-        close_et: datetime,
+        price_cutoff: datetime,
         cost_bps: Decimal,
         slippage_bps: Decimal,
     ) -> None:
@@ -408,7 +408,7 @@ class UnadjustedLedgerEngine:
             target_qty_by_sec[t.security_id] = t.frozen_target_qty
 
         all_secs = sorted(set(state.holdings.keys()) | set(target_qty_by_sec.keys()))
-        bars = _bars_by_security(snapshot, all_secs, trade_date, close_et)
+        bars = _bars_by_security(snapshot, all_secs, trade_date, price_cutoff)
 
         sells: list[tuple[str, Decimal, Decimal]] = []
         buys: list[tuple[str, Decimal, Decimal]] = []
@@ -518,12 +518,12 @@ class UnadjustedLedgerEngine:
         snapshot: DataSnapshot,
         state: _LedgerState,
         trade_date: date,
-        close_et: datetime,
+        price_cutoff: datetime,
         initial_cash: Decimal,
         is_final_day: bool,
     ) -> DailyLedgerSnapshot:
         held_secs = sorted(sec for sec, qty in state.holdings.items() if qty > ZERO)
-        bars = _bars_by_security(snapshot, held_secs, trade_date, close_et)
+        bars = _bars_by_security(snapshot, held_secs, trade_date, price_cutoff)
 
         positions_mv: dict[str, Decimal] = {}
         holdings_qty: dict[str, Decimal] = {}

@@ -20,6 +20,7 @@ from qis.data.collector import (
     append_manifest_records,
     compute_sha256,
 )
+from qis.data.collector.parsers import cta_last_is_carried
 from qis.universe import ThreeTierUniverseBuilder
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -210,8 +211,24 @@ def test_etf_nextshares_test_issue_and_otherlisted_mics(tmp_path: Path) -> None:
         assert by_symbol["COP"].status == "passed"
 
 
+@pytest.mark.parametrize(
+    ("previous_close_date", "is_carried"),
+    [
+        (None, False),
+        ("\t  ", False),
+        (" _ ", False),
+        (" 00000000 ", False),
+        ("_10/25/2024", True),
+        ("2026-11-27", True),
+        ("20261201", True),
+    ],
+)
+def test_cta_carry_predicate(previous_close_date: str | None, is_carried: bool) -> None:
+    assert cta_last_is_carried(previous_close_date) is is_carried
+
+
 def test_cta_eodsum_preamble_precedence_and_missing_value_honesty(tmp_path: Path) -> None:
-    """CTA EODSUM handles single-col banner, consolidated precedence, and blank/_ -> None."""
+    """CTA preserves consolidated priority and volume when a previous close is carried."""
     raw_root = tmp_path / "data" / "raw"
     _write_raw_file(
         raw_root,
@@ -224,6 +241,7 @@ def test_cta_eodsum_preamble_precedence_and_missing_value_honesty(tmp_path: Path
                 "data": [
                     [320193, "Apple Inc.", "AAPL", "Nasdaq"],
                     [1163165, "CONOCOPHILLIPS", "COP", "NYSE"],
+                    [67887, "Moog Inc.", "MOG.B", "NYSE"],
                 ],
             }
         ),
@@ -253,6 +271,7 @@ def test_cta_eodsum_preamble_precedence_and_missing_value_honesty(tmp_path: Path
                 "ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|"
                 "Round Lot Size|Test Issue|NASDAQ Symbol",
                 "COP|ConocoPhillips Common Stock|N|COP|N|100|N|COP",
+                "MOG.B|Moog Inc. Class B|N|MOG.B|N|100|N|MOG.B",
                 "File Creation Time: 1201202618:05|||||||",
             ]
         )
@@ -267,11 +286,13 @@ def test_cta_eodsum_preamble_precedence_and_missing_value_honesty(tmp_path: Path
             [
                 "Tue Dec 01 21:26:29 EDT 2026 prod",
                 "Msg Cat/Type,partiId,Symbol,openPrice,highPrice,"
-                "lowPrice,lastClosePrice,totalVolume",
-                "FractionalParticipantEODSummary,N,AAPL,225.00,226.50,224.00,225.75,1000",
-                "FractionalConsolidatedEODSummary,C,AAPL,,227.00,_,226.10,5500000",
-                "FractionalParticipantEODSummary,N,COP,108.2500,109.0000,107.5000,108.8000,987654",
-                "FractionalConsolidatedEODSummary,C,UNKN,10.00,11.00,9.50,10.50,12345",
+                "lowPrice,lastClosePrice,prevClosePriceDate,totalVolume",
+                "FractionalParticipantEODSummary,N,AAPL,225.00,226.50,224.00,225.75, ,1000",
+                "FractionalConsolidatedEODSummary,C,AAPL,,227.00,_,226.10,00000000,5500000",
+                "FractionalParticipantEODSummary,N,COP,108.2500,109.0000,107.5000,108.8000,_,987654",
+                "FractionalParticipantEODSummary,N,MOG.B,200.00,201.00,199.00,200.75,,24",
+                "FractionalConsolidatedEODSummary,C,MOG.B,200.00,201.00,199.00,198.87,_11/27/2026,31",
+                "FractionalConsolidatedEODSummary,C,UNKN,10.00,11.00,9.50,10.50,,12345",
             ]
         )
         + "\n",
@@ -279,7 +300,7 @@ def test_cta_eodsum_preamble_precedence_and_missing_value_honesty(tmp_path: Path
 
     with DuckDBPitStore(":memory:") as store:
         summary = ingest_free_raw_day(store, raw_root, TRADE_DATE)
-        assert summary.daily_bars_upserted == 2
+        assert summary.daily_bars_upserted == 3
         assert "cta_eodsum" in summary.sources_loaded
 
         cutoff = datetime(2026, 12, 1, 17, 0, tzinfo=NY_TZ)
@@ -287,7 +308,7 @@ def test_cta_eodsum_preamble_precedence_and_missing_value_honesty(tmp_path: Path
         bars = {
             bar.security_id: bar
             for bar in snapshot.get_daily_bars(
-                ["SEC_CIK_0000320193_AAPL", "SEC_CIK_0001163165_COP"],
+                ["SEC_CIK_0000320193_AAPL", "SEC_CIK_0001163165_COP", "SEC_CIK_0000067887_MOG.B"],
                 TRADE_DATE,
                 TRADE_DATE,
                 cutoff,
@@ -309,6 +330,12 @@ def test_cta_eodsum_preamble_precedence_and_missing_value_honesty(tmp_path: Path
         assert cop_bar.open_raw == Decimal("108.2500")
         assert cop_bar.close_raw == Decimal("108.8000")
         assert cop_bar.volume_raw == 987654
+
+        moog_bar = bars["SEC_CIK_0000067887_MOG.B"]
+        assert moog_bar.volume_scope == "consolidated"
+        assert moog_bar.volume_raw == 31
+        assert moog_bar.open_raw == Decimal("200.00")
+        assert moog_bar.close_raw is None
 
 
 def test_manifest_timestamps_and_idempotency(tmp_path: Path) -> None:

@@ -20,6 +20,12 @@ from qis.data.contracts import (
 from qis.data.store import DuckDBPitStore
 
 SOURCE_ID = "golden_fixture"
+GOLDEN_INPUT_FILES = (
+    "entities.json",
+    "daily_bars_raw.json",
+    "fundamentals_pit.json",
+    "corporate_actions.json",
+)
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -90,7 +96,9 @@ def load_golden_fixture_into_store(
     default_avail = datetime(2024, 10, 31, 16, 0, 0, tzinfo=NY_TZ)
     ingested_at = datetime(2024, 11, 30, 9, 0, 0, tzinfo=NY_TZ)
 
-    entities = _read_json(fixture_dir / "entities.json")
+    entities, bars_data, pit_data, ca_data = (
+        _read_json(fixture_dir / name) for name in GOLDEN_INPUT_FILES
+    )
     issuers = [
         IssuerRecord(
             issuer_id=item["issuer_id"],
@@ -121,7 +129,6 @@ def load_golden_fixture_into_store(
     for item in entities["dim_listing"]:
         listings.extend(_build_listing_records(item, default_avail))
 
-    bars_data = _read_json(fixture_dir / "daily_bars_raw.json")
     bars = [
         DailyBarRaw(
             security_id=bar["security_id"],
@@ -141,7 +148,6 @@ def load_golden_fixture_into_store(
         for bar in bars_data["bars"]
     ]
 
-    pit_data = _read_json(fixture_dir / "fundamentals_pit.json")
     fundamentals = [
         FundamentalPitRecord(
             issuer_id=rec["issuer_id"],
@@ -160,7 +166,6 @@ def load_golden_fixture_into_store(
         for rec in pit_data["records"]
     ]
 
-    ca_data = _read_json(fixture_dir / "corporate_actions.json")
     dividends: list[CorporateActionRecord] = []
     for div in ca_data["cash_dividends"]:
         declared_raw = div["declared_at"]

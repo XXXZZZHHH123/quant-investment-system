@@ -403,7 +403,9 @@ class DuckDBDataSnapshot:
                 metric_name ASC,
                 period_end ASC,
                 available_at ASC,
-                accession_no ASC
+                accession_no ASC,
+                period_start ASC,
+                security_id ASC NULLS FIRST
             """,
             [cutoff, *unique_issuers, *unique_metrics],
         ).fetchall()

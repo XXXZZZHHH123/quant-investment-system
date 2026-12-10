@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
 
 import yaml
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from qis.data.contracts import DataSnapshot, MarketCalendarProtocol
 from qis.strategies.s01_value.contracts import TargetPosition
@@ -36,6 +36,23 @@ class MarketConfig(BaseModel):
     region: str
     timezone: str
     settlement: str
+    bar_seal_et: time | None = None
+
+    @field_validator("bar_seal_et")
+    @classmethod
+    def _validate_bar_seal(cls, value: time | None) -> time | None:
+        if value is not None and value.tzinfo is not None:
+            raise ValueError("bar_seal_et must be a local market wall time.")
+        return value
+
+    def price_cutoff(self, session_close: datetime) -> datetime:
+        """Allow same-session market data through the configured evening seal."""
+        if self.bar_seal_et is None:
+            return session_close
+        return max(
+            session_close,
+            datetime.combine(session_close.date(), self.bar_seal_et, tzinfo=session_close.tzinfo),
+        )
 
 
 class UniverseConfig(BaseModel):

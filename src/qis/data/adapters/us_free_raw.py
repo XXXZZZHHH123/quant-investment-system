@@ -29,6 +29,7 @@ from pydantic import BaseModel, ConfigDict
 
 from qis.calendar import NY_TZ, USMarketCalendar
 from qis.data.collector import ValidationStatus, compute_sha256
+from qis.data.collector.parsers import cta_last_is_carried
 from qis.data.contracts import (
     DailyBarRaw,
     IssuerRecord,
@@ -362,6 +363,7 @@ def _parse_cta_eodsum(
     high_idx = _col_index(col_map, "highprice", "high_price")
     low_idx = _col_index(col_map, "lowprice", "low_price")
     close_idx = _col_index(col_map, "lastcloseprice", "closeprice", "close_price")
+    previous_close_date_idx = _col_index(col_map, "prevclosepricedate", "prev_close_price_date")
     vol_idx = _col_index(col_map, "totalvolume", "total_volume")
 
     if msg_idx is None or sym_idx is None:
@@ -396,6 +398,9 @@ def _parse_cta_eodsum(
         if existing is not None and existing[0] <= priority:
             continue
 
+        close = None
+        if not cta_last_is_carried(_cell(row, previous_close_date_idx)):
+            close = _parse_decimal_optional(_cell(row, close_idx))
         bar = DailyBarRaw(
             security_id=listing.security_id,
             trade_date=trade_date,
@@ -404,7 +409,7 @@ def _parse_cta_eodsum(
             open_raw=_parse_decimal_optional(_cell(row, open_idx)),
             high_raw=_parse_decimal_optional(_cell(row, high_idx)),
             low_raw=_parse_decimal_optional(_cell(row, low_idx)),
-            close_raw=_parse_decimal_optional(_cell(row, close_idx)),
+            close_raw=close,
             volume_raw=_parse_volume_optional(_cell(row, vol_idx)),
             volume_scope=volume_scope,
             available_at=max(available_at, listing.available_at),
