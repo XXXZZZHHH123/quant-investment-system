@@ -140,7 +140,9 @@ def check_v00_inputs(
                 "close_available_at": bar.available_at if bar is not None else None,
                 "class_share_count": shares[1] if shares is not None else None,
                 "share_observed_on": shares[0] if shares is not None else None,
-                "share_available_at": shares[3] if shares is not None else None,
+                "share_available_at": (
+                    shares[3].astimezone(signal_cutoff.tzinfo) if shares is not None else None
+                ),
                 "share_accession_no": shares[4] if shares is not None else None,
                 "gaps": reasons,
             }

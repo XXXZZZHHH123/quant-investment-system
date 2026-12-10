@@ -15,6 +15,7 @@ from qis.data.contracts import (
     CorporateActionRecord,
     DailyBarRaw,
     DataSnapshot,
+    FundamentalPitRecord,
     IssuerRecord,
     ListingRecord,
     SecurityRecord,
@@ -405,4 +406,132 @@ def test_parquet_roundtrip_and_file_backed_persistence(tmp_path: Path) -> None:
                 as_of,
             )
             == expected_ca
+        )
+
+
+def test_existing_fundamentals_database_migrates_and_keeps_legacy_parquet(tmp_path: Path) -> None:
+    db = tmp_path / "legacy.duckdb"
+    table = "fact_fundamental_pit"
+    with DuckDBPitStore(db) as store:
+        load_golden_fixture_into_store(store, FIXTURE_DIR)
+        store.conn.execute(
+            """
+            ALTER TABLE fact_fundamental_pit RENAME TO new_fundamentals;
+            CREATE TABLE fact_fundamental_pit (
+                issuer_id VARCHAR NOT NULL,
+                security_id VARCHAR,
+                metric_name VARCHAR NOT NULL,
+                period_start DATE NOT NULL,
+                period_end DATE NOT NULL,
+                accession_no VARCHAR NOT NULL,
+                value_numeric DECIMAL(28, 8),
+                unit VARCHAR NOT NULL,
+                currency VARCHAR,
+                fiscal_year INTEGER,
+                fiscal_period VARCHAR,
+                filing_type VARCHAR NOT NULL,
+                filing_date DATE,
+                accepted_at TIMESTAMPTZ,
+                available_at TIMESTAMPTZ NOT NULL,
+                ingested_at TIMESTAMPTZ NOT NULL,
+                revision_id INTEGER NOT NULL DEFAULT 1,
+                PRIMARY KEY (issuer_id, metric_name, period_start, period_end, accession_no)
+            );
+            INSERT INTO fact_fundamental_pit
+            SELECT * EXCLUDE (security_scope_key) FROM new_fundamentals;
+            UPDATE fact_fundamental_pit
+            SET security_id = NULL
+            WHERE metric_name = 'net_income_available_to_common_ttm';
+            DROP TABLE new_fundamentals;
+            """
+        )
+
+    cutoff = datetime(2024, 10, 31, 16, 0, tzinfo=NY_TZ)
+    issuer_ids = ["ISSUER_AAPL", "ISSUER_MRO"]
+    metrics = ["net_income_available_to_common_ttm", "shares_outstanding"]
+    legacy_snapshot = tmp_path / "legacy_snapshot"
+    with DuckDBPitStore(db, read_only=True) as legacy:
+        exported = legacy.export_parquet(legacy_snapshot)[table].read_bytes()
+        expected = legacy.snapshot(cutoff).get_fundamentals_pit(issuer_ids, metrics, cutoff)
+        assert len(expected) == 4
+        assert {record.security_id is None for record in expected} == {True, False}
+
+    for _ in range(2):
+        with DuckDBPitStore(db) as migrated:
+            actual = migrated.snapshot(cutoff).get_fundamentals_pit(issuer_ids, metrics, cutoff)
+            assert actual == expected
+            parquet = migrated.export_parquet(tmp_path / "migrated_snapshot")[table]
+            assert parquet.read_bytes() == exported
+            assert migrated.conn.execute(
+                "SELECT COUNT(*) FROM fact_fundamental_pit WHERE security_scope_key IS NOT NULL"
+            ).fetchone() == (7,)
+
+    with DuckDBPitStore() as destination:
+        assert destination.import_parquet(legacy_snapshot)[table] == 7
+        assert destination.import_parquet(legacy_snapshot)[table] == 7
+        actual = destination.snapshot(cutoff).get_fundamentals_pit(issuer_ids, metrics, cutoff)
+        assert actual == expected
+
+
+def test_fundamentals_preserve_same_filing_classes_and_cutoffs(tmp_path: Path) -> None:
+    table = "fact_fundamental_pit"
+    shares_metric = "shares_outstanding"
+    income_metric = "net_income_available_to_common_ttm"
+    issuer = "ISS_DUAL"
+    cutoff = datetime(2024, 8, 9, 9, 30, tzinfo=NY_TZ)
+    before = datetime(2024, 8, 9, 9, 29, tzinfo=NY_TZ)
+    later = datetime(2024, 8, 12, 9, 30, tzinfo=NY_TZ)
+    total = FundamentalPitRecord(
+        issuer_id=issuer,
+        metric_name=shares_metric,
+        period_start=date(2024, 7, 31),
+        period_end=date(2024, 7, 31),
+        accession_no="filing",
+        value_numeric=Decimal("300"),
+        unit="shares",
+        filing_type="10-Q",
+        available_at=cutoff,
+        ingested_at=later,
+    )
+    class_a = total.model_copy(update={"security_id": "SEC_A", "value_numeric": Decimal("100")})
+    class_b = total.model_copy(update={"security_id": "SEC_B", "value_numeric": Decimal("200")})
+    income = total.model_copy(update={"metric_name": income_metric, "unit": "USD"})
+    amended_b = class_b.model_copy(
+        update={
+            "accession_no": "amendment",
+            "available_at": later,
+            "filing_type": "10-Q/A",
+            "value_numeric": Decimal("250"),
+        }
+    )
+    records = [class_b, total, amended_b, class_a, income]
+    snapshot_dir = tmp_path / "forward"
+    with DuckDBPitStore() as store:
+        store.upsert_fundamentals_pit(records)
+        store.upsert_fundamentals_pit(records)
+        snapshot = store.snapshot(later)
+        args = ([issuer], [shares_metric, income_metric])
+        assert snapshot.get_fundamentals_pit(*args, before) == ()
+        assert snapshot.get_fundamentals_pit(*args, cutoff) == (income, total, class_a, class_b)
+        assert snapshot.get_fundamentals_pit(*args, later) == (
+            income,
+            total,
+            class_a,
+            class_b,
+            amended_b,
+        )
+        exported = store.export_parquet(snapshot_dir)[table].read_bytes()
+
+    with DuckDBPitStore() as store:
+        store.upsert_fundamentals_pit(list(reversed(records)))
+        assert store.export_parquet(tmp_path / "reverse")[table].read_bytes() == exported
+
+    with DuckDBPitStore() as restored:
+        assert restored.import_parquet(snapshot_dir)[table] == len(records)
+        assert restored.snapshot(later).get_fundamentals_pit(*args, later) == (
+            income,
+            total,
+            class_a,
+            class_b,
+            amended_b,
         )

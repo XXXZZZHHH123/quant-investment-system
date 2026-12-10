@@ -112,6 +112,7 @@ EXPECTED_TABLES: dict[str, set[str]] = {
         "available_at",
         "ingested_at",
         "revision_id",
+        "security_scope_key",
     },
     "fact_corporate_action": {
         "action_id",
@@ -144,6 +145,7 @@ EXPECTED_PKS: dict[str, list[str]] = {
         "period_start",
         "period_end",
         "accession_no",
+        "security_scope_key",
     ],
     "fact_corporate_action": ["action_id", "revision_id"],
 }

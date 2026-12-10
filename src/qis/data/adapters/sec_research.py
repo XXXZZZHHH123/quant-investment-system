@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
+from xml.etree.ElementTree import fromstring
 
 from qis.calendar import USMarketCalendar
 from qis.data.collector.research_sources import ResearchSecurity
@@ -16,6 +18,64 @@ from qis.strategies.s01_value.filters import OPERATING_CASH_FLOW_TTM
 
 _FORMS = {"10-K", "10-K/A", "10-Q", "10-Q/A"}
 _ONE_DAY = timedelta(days=1)
+
+
+def extract_sec_cover_class_shares(
+    instance: bytes, *, cik: str, observed_on: date, class_members: Sequence[str]
+) -> dict[str, int]:
+    """Read explicitly identified DEI share counts from an as-filed SEC XBRL instance."""
+    root = fromstring(instance)
+    requested = set(class_members)
+    contexts: dict[str, str] = {}
+    for context in root.findall("{*}context"):
+        if context.findtext(".//{*}identifier") != cik:
+            continue
+        if context.findtext("./{*}period/{*}instant") != observed_on.isoformat():
+            continue
+        members = context.findall(".//{*}explicitMember")
+        if len(members) != 1 or context.find(".//{*}typedMember") is not None:
+            continue
+        member = members[0].text
+        if (
+            member is not None
+            and members[0].get("dimension") == "us-gaap:StatementClassOfStockAxis"
+            and member in requested
+        ):
+            contexts[context.attrib["id"]] = member
+
+    share_units = {
+        unit.attrib["id"]
+        for unit in root.findall("{*}unit")
+        if len(unit) == 1
+        and unit.findtext("{*}measure", default="").rsplit(":", 1)[-1] == "shares"
+    }
+    observations: dict[str, set[int]] = defaultdict(set)
+    for fact in root.findall("{*}EntityCommonStockSharesOutstanding"):
+        if not fact.tag.startswith("{http://xbrl.sec.gov/dei/"):
+            continue
+        member = contexts.get(fact.get("contextRef", ""))
+        if member is None:
+            continue
+        try:
+            value = Decimal(fact.text or "")
+        except InvalidOperation as exc:
+            raise ValueError(f"Invalid SEC share count for {member}") from exc
+        if (
+            fact.get("unitRef") not in share_units
+            or not value.is_finite()
+            or value <= 0
+            or value != value.to_integral_value()
+        ):
+            raise ValueError(f"Invalid SEC share count for {member}")
+        observations[member].add(int(value))
+
+    result: dict[str, int] = {}
+    for member in sorted(requested):
+        values = observations[member]
+        if len(values) != 1:
+            raise ValueError(f"Missing or conflicting SEC share counts for {member}")
+        result[member] = next(iter(values))
+    return result
 
 
 @dataclass(frozen=True)

@@ -94,7 +94,9 @@ CREATE TABLE IF NOT EXISTS fact_fundamental_pit (
     available_at TIMESTAMPTZ NOT NULL,
     ingested_at TIMESTAMPTZ NOT NULL,
     revision_id INTEGER NOT NULL DEFAULT 1,
-    PRIMARY KEY (issuer_id, metric_name, period_start, period_end, accession_no)
+    security_scope_key VARCHAR NOT NULL
+        CHECK (security_scope_key = COALESCE('security:' || security_id, 'issuer')),
+    PRIMARY KEY (issuer_id, metric_name, period_start, period_end, accession_no, security_scope_key)
 );
 
 CREATE TABLE IF NOT EXISTS fact_corporate_action (

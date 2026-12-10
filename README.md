@@ -92,6 +92,20 @@ uv run python scripts/check_v00_inputs.py --config configs/s01_v01_research_samp
 
 报告的分母是库内可见范围。即使这个范围内输入齐全，正式 V00 仍需独立核验历史母池、全部股份类别、股份调整与成交口径。工具只列输入证据和缺口。
 
+### 导入历史申报的逐类股数
+
+维护经申报封面核对的类别映射，保存 SEC 提取的 XBRL 实例及包含 URL、HTTP 状态、SHA-256 和真实接收时点的收件记录。导入按 CIK、类别上下文和观测日提取股数，冲突时停止。同一份申报的不同类别分别留存。缺少历史到达日志时，按 §4.1 使用申报日后的首个常规交易日开盘作为研究可用时点。对已有 DuckDB 以写入模式打开时，旧主键在事务内升级。原 Parquet 字段与只读查询可继续使用。
+
+```bash
+uv run python scripts/import_sec_class_shares.py \
+  --config configs/sec_class_shares_moog_2024q3.yaml \
+  --instance data/raw/v00_moog_20241031/mog-20240629_htm.xml \
+  --receipt data/raw/v00_moog_20241031/mog-20240629_htm.xml.json \
+  --db-path data/db/us_v00_history_moog_20241031.duckdb
+```
+
+Moog 的同一份申报披露 2024-07-19 的 MOG.A 和 MOG.B 股数。对应 2024-10-31 的 CTA 原件晚于 20:00 ET 封存，保留作事后核对。该试验库的两类股数可用于月末覆盖核查，封存前价格仍需补证。 [SEC 申报索引](https://www.sec.gov/Archives/edgar/data/67887/000006788724000061/0000067887-24-000061-index.htm) · [NYSE CTA 归档](https://ftp.nyse.com/cts_summary_files/CTA.Summary.EODSUM.20241031.csv)
+
 ---
 
 ## 目录结构
