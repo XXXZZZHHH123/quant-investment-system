@@ -6,7 +6,7 @@ import hashlib
 import json
 import subprocess
 import sys
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
 import duckdb
@@ -20,6 +20,7 @@ from qis.data.collector import (
     load_collector_config,
     load_dotenv_file,
     read_manifest,
+    validate_and_count_rows,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +49,27 @@ SAMPLE_SEC_MASTER_IDX = (
     b"320193|Apple Inc.|10-K|2024-11-01|edgar/data/320193/0000320193-24-000123.txt\n"
     b"101778|MARATHON OIL CORP|8-K|2024-11-01|edgar/data/101778/0000101778-24-000145.txt\n"
 )
+
+SAMPLE_SEC_DAILY_INDEX_JSON = json.dumps(
+    [
+        {
+            "cik": "320193",
+            "companyName": "Apple Inc.",
+            "formType": "8-K",
+            "dateFiled": "20261207",
+            "fileName": "edgar/data/320193/sample.txt",
+            "url": "https://www.sec.gov/Archives/edgar/data/320193/sample-index.htm",
+        },
+        {
+            "cik": "1163165",
+            "companyName": "ConocoPhillips",
+            "formType": "4",
+            "dateFiled": "20261204",
+            "fileName": "edgar/data/1163165/sample.txt",
+            "url": "https://www.sec.gov/Archives/edgar/data/1163165/sample-index.htm",
+        },
+    ]
+).encode("utf-8")
 
 SAMPLE_SEC_TICKERS_JSON = json.dumps(
     {
@@ -127,7 +149,7 @@ def _make_happy_transport(
 
 def test_config_loads_and_renders_urls() -> None:
     config = load_collector_config(CONFIG_PATH)
-    assert config.config_version == "collector_us_free_v0.3"
+    assert config.config_version == "collector_us_free_v0.4"
     assert config.collector.timezone == "America/New_York"
     enabled = config.enabled_sources()
     assert len(enabled) == 6
@@ -137,6 +159,55 @@ def test_config_loads_and_renders_urls() -> None:
     assert rendered["sec_edgar_daily_index"].endswith("/2024/QTR4/master.20241101.idx")
     assert rendered["finra_cnms_shvol"].endswith("/CNMSshvol20241101.txt")
     assert rendered["cta_eodsum"].endswith("/CTA.Summary.EODSUM.20241101.csv")
+
+
+@pytest.mark.parametrize(
+    ("trade_date", "filename", "payload"),
+    [
+        (date(2026, 12, 4), "master.20261204.idx", SAMPLE_SEC_MASTER_IDX),
+        (date(2026, 12, 7), "index.20261207.json", SAMPLE_SEC_DAILY_INDEX_JSON),
+    ],
+)
+def test_sec_daily_index_cutover_preserves_original_format_and_evidence(
+    tmp_path: Path, trade_date: date, filename: str, payload: bytes
+) -> None:
+    config = load_collector_config(CONFIG_PATH)
+    received_at = datetime.combine(trade_date + timedelta(days=1), time(3, 20), UTC)
+    requests: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.path)
+        return httpx.Response(200, content=payload)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        collector = DailyCollector(
+            config=config,
+            base_dir=tmp_path,
+            http_client=client,
+            env={"SEC_USER_AGENT": "QISResearch test@qis.local"},
+            clock=lambda: received_at,
+        )
+        selected = {"sec_edgar_daily_index"}
+        (record,) = collector.run(trade_date=trade_date, selected_sources=selected).records
+        (cached,) = collector.run(trade_date=trade_date, selected_sources=selected).records
+
+    assert requests == [f"/Archives/edgar/daily-index/2026/QTR4/{filename}"]
+    assert record.row_count == cached.row_count == 2
+    assert record.validation_status == ValidationStatus.NEEDS_NEXT_DAY_REVIEW
+    assert cached.validation_status == ValidationStatus.SKIPPED_EXISTING
+    assert record.ingested_at_utc == received_at
+    assert record.sha256 == hashlib.sha256(payload).hexdigest()
+    assert record.raw_path is not None
+    raw = tmp_path / record.raw_path
+    assert raw.name == filename
+    assert raw.read_bytes() == payload
+
+
+@pytest.mark.parametrize("payload", [b"<html>Denied</html>", b'{"data": []}', b"[{}]"])
+def test_sec_daily_index_json_rejects_invalid_payloads(payload: bytes) -> None:
+    result = validate_and_count_rows("sec_daily_index_json", payload)
+    assert not result.ok
+    assert result.row_count is None
 
 
 def test_end_to_end_happy_path_and_duckdb_manifest(tmp_path: Path) -> None:
@@ -441,8 +512,6 @@ def test_load_dotenv_file_and_cli_dry_run(tmp_path: Path) -> None:
 
 
 def test_cta_csv_parser_handles_nyse_timestamp_preamble() -> None:
-    from qis.data.collector.parsers import validate_and_count_rows
-
     payload = (
         b"Tue Dec 01 21:26:29 EDT 2026 prod\n"
         b"Msg Cat/Type,TransTime,SeqNum,Symbol,instrumentType,partiId,lastClosePrice\n"

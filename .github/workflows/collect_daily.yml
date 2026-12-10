@@ -60,10 +60,15 @@ jobs:
           COLLECTOR_FORCE: ${{ inputs.force }}
         run: |
           phase="${COLLECTOR_PHASE:-manual}"
+          late_schedule_utc=""
           if [ "$EVENT_NAME" = "schedule" ]; then
             case "$EVENT_SCHEDULE" in
               '5 18 * * 1-5'|'30 18 * * 1-5'|'55 18 * * 1-5') phase=forward ;;
-              '20 3 * * 2-6') phase=late ;;
+              '20 3 * * 2-6')
+                phase=late
+                read -r minute hour _ <<< "$EVENT_SCHEDULE"
+                printf -v late_schedule_utc '%02d:%02d' "$hour" "$minute"
+                ;;
               *)
                 echo 'Unrecognized collector schedule' >&2
                 exit 1
@@ -81,6 +86,9 @@ jobs:
           args=("--config" "configs/collector_us_free.yaml" "--phase" "$phase")
           if [ -n "$COLLECTOR_TRADE_DATE" ]; then
             args+=("--trade-date" "$COLLECTOR_TRADE_DATE")
+          fi
+          if [ -n "$late_schedule_utc" ]; then
+            args+=("--scheduled-late-utc" "$late_schedule_utc")
           fi
           if [ "$COLLECTOR_FORCE" = "true" ]; then
             args+=("--force")

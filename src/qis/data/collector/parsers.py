@@ -32,6 +32,8 @@ def validate_and_count_rows(parser: ParserType, payload: bytes) -> ParseResult:
         return _parse_nasdaq_pipe_footer(payload)
     if parser == "sec_master_idx":
         return _parse_sec_master_idx(payload)
+    if parser == "sec_daily_index_json":
+        return _parse_sec_daily_index_json(payload)
     if parser == "sec_tickers_json":
         return _parse_sec_tickers_json(payload)
     if parser == "finra_pipe":
@@ -84,6 +86,26 @@ def _parse_sec_master_idx(payload: bytes) -> ParseResult:
         if line.strip() and line.count("|") >= 4
     )
     return ParseResult(ok=True, row_count=data_rows, note=None)
+
+
+def _parse_sec_daily_index_json(payload: bytes) -> ParseResult:
+    try:
+        filings = json.loads(payload)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return ParseResult(ok=False, row_count=None, note="invalid SEC EDGAR daily index JSON")
+
+    if not isinstance(filings, list):
+        return ParseResult(ok=False, row_count=None, note="expected a list of SEC EDGAR filings")
+
+    master_fields = ("cik", "companyName", "formType", "dateFiled", "fileName")
+    for index, filing in enumerate(filings, start=1):
+        if not isinstance(filing, dict) or not all(
+            isinstance(filing.get(field), str) and filing[field].strip() for field in master_fields
+        ):
+            return ParseResult(
+                ok=False, row_count=None, note=f"invalid SEC EDGAR filing at row {index}"
+            )
+    return ParseResult(ok=True, row_count=len(filings))
 
 
 def _parse_sec_tickers_json(payload: bytes) -> ParseResult:
